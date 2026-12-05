@@ -6,6 +6,7 @@ import type {
   DomainTag,
   ExperienceLevel,
   JobPosting,
+  RoleTrack,
   RoleType,
   SourceType,
 } from "./types";
@@ -131,17 +132,13 @@ export function stripHtml(html: string): string {
     .trim();
 }
 
-// ── Non-technical exclusion rules ─────────────────────────────────────────────
+// ── Non-engineering / non-technical exclusion rules ───────────────────────────
 const NON_TECH_TITLE_RE =
-  /\b(sales|account executive|account manager|business development|bdr|sdr|gtm|marketing|recruiter|recruiting|talent acquisition|hr\b|human resources|people partner|legal|counsel|attorney|finance|accounting|accountant|payroll|tax\b|workplace|facilities|executive assistant|customer success|success manager|partner manager|channel|events?\b|communications|public relations|\bpr\b|brand manager|copywriter|content writer|support specialist|customer support|technical support|helpdesk|tool admin|audit|operations manager|program manager|project manager|product marketing|solutions consultant|sales engineer|pre-?sales|deal desk|procurement|supply chain|compliance|policy|office manager)\b/i;
-
-// ── Non-AI-domain software titles to skip unless title itself has AI/ML ───────
-const NON_AIML_SWE_TITLE_RE =
-  /\b(\(ui\)|ui engineer|frontend|front-?end|ios\b|android\b|mobile engineer|qa\b|quality assurance|sdet|test engineer|enterprise applications|application security|workday|salesforce admin|it engineer)\b/i;
+  /\b(sales|account executive|account manager|business development|bdr|sdr|gtm|marketing|recruiter|recruiting|talent acquisition|hr\b|human resources|people partner|legal|counsel|attorney|finance|accounting|accountant|payroll|tax\b|workplace|facilities|executive assistant|customer success|success manager|partner manager|channel|events?\b|communications|public relations|\bpr\b|brand manager|copywriter|content writer|support specialist|customer support|technical support|helpdesk|tool admin|audit|operations manager|program manager|project manager|product manager|product marketing|solutions consultant|sales engineer|pre-?sales|deal desk|procurement|supply chain|compliance|policy|office manager|collection|lending|call center|bpo|it support|desktop support|salesforce admin|workday admin|business analyst|risk analyst|financial analyst|designer|ux\b|product design|visual design)\b/i;
 
 // ── Leadership / overly senior exclusion rules ────────────────────────────────
 const EXEC_OR_VERY_SENIOR_TITLE_RE =
-  /\b(vp|vice president|director|head of|chief|distinguished|fellow|principal|staff|manager|tech lead|team lead|l5|l6|l7|ic5|ic6|iv|v)\b/i;
+  /\b(vp|vice president|director|head of|chief|distinguished|fellow|principal|staff|manager|tech lead|team lead|l5|l6|l7|ic5|ic6|iv|v|sde[\s-]*4)\b/i;
 
 const SENIOR_TITLE_RE =
   /\b(senior|sr\.?|lead|iii|sde[\s-]*3|l4|ic4|mts\s*3|mts\s*4|architect)\b/i;
@@ -150,23 +147,23 @@ const INTERN_TITLE_RE =
   /\b(intern|internship|co-?op|student researcher|research trainee|summer analyst|graduate trainee|apprentice|campus intern)\b/i;
 
 const NEW_GRAD_TITLE_RE =
-  /\b(new grad|university grad|university graduate|campus|entry[\s-]*level|junior|jr\.?|associate|graduate engineer|graduate researcher|graduate ml|graduate ai|early career|fresher|l3\b|ic1\b|ic2\b|sde[\s-]*1|sde[\s-]*i\b|engineer[\s-]*i\b|engineer[\s-]*1\b|scientist[\s-]*i\b|scientist[\s-]*1\b|mts[\s-]*1|research fellow|pre-?doctoral)\b/i;
+  /\b(new grad|university grad|university graduate|campus|entry[\s-]*level|junior|jr\.?|associate|graduate engineer|graduate researcher|graduate ml|graduate ai|early career|fresher|l3\b|ic1\b|ic2\b|sde[\s-]*1|sde[\s-]*i\b|swe[\s-]*1|engineer[\s-]*i\b|engineer[\s-]*1\b|scientist[\s-]*i\b|scientist[\s-]*1\b|mts[\s-]*1|research fellow|pre-?doctoral)\b/i;
 
-// ── AI / ML / EE Technical Domain Matchers ────────────────────────────────────
-const STRONG_AIML_TITLE_RE =
-  /\b(ai\b|ml\b|machine learning|deep learning|artificial intelligence|llm|large language|genai|generative ai|nlp|natural language|computer vision|vision engineer|speech|audio|voice ai|multimodal|agentic|reinforcement learning|rlhf|post-?training|pre-?training|data scientist|applied scientist|research scientist|research engineer|mlops|ml platform|ai infrastructure|ai systems|ai compute|gpu|cuda|triton|kernel|inference|foundation model|robotics|autonomous|perception|quant|quantitative|algorithmic trading|signal processing|dsp|embedded ai|edge ai|neural|silicon|asic|rtl|fpga|vlsi|hardware engineer|chip|compiler|verification engineer|physical design|soc\b)\b/i;
+// ── Track Matchers: AI/ML, EE/Silicon/Quant, and SDE/Systems ─────────────────
+const AIML_TITLE_RE =
+  /\b(ai\b|ml\b|machine learning|deep learning|artificial intelligence|llm|large language|genai|generative ai|nlp|natural language|computer vision|vision engineer|speech|audio|voice ai|multimodal|agentic|reinforcement learning|rlhf|post-?training|pre-?training|data scientist|applied scientist|research scientist|research engineer|mlops|ml platform|ai infrastructure|ai systems|ai compute|inference|foundation model|robotics|autonomous|perception|neural)\b/i;
 
-const LAB_GENERAL_TECH_TITLE_RE =
-  /\b(member of technical staff|mts\b|software engineer|systems engineer|researcher|distributed systems|backend engineer|infrastructure engineer|compiler engineer|performance engineer|data engineer)\b/i;
+const EE_HARDWARE_QUANT_TITLE_RE =
+  /\b(silicon|asic|rtl|fpga|vlsi|hardware engineer|chip|verification engineer|physical design|soc\b|signal processing|dsp\b|embedded|firmware|gpu|cuda|triton|kernel|compiler|quant|quantitative|algorithmic trading|low[\s-]*latency)\b/i;
 
-const STRONG_AIML_BODY_RE =
-  /\b(pytorch|tensorflow|jax|machine learning|deep learning|large language model|llm|transformer|diffusion|computer vision|nlp|reinforcement learning|cuda|triton|gpu cluster|neural network|fine-?tuning|rag\b|vllm|tensorrt|onnx|mlops|scikit-?learn|verilog|systemverilog|rtl|fpga|asic|signal processing|kalman|slam\b|quantitative research|stochastic)\b/i;
+const SDE_TITLE_RE =
+  /\b(software engineer|software development engineer|software developer|\bsde\b|\bswe\b|member of technical staff|\bmts\b|backend engineer|back[\s-]*end engineer|full[\s-]*stack|frontend engineer|front[\s-]*end engineer|systems engineer|distributed systems|infrastructure engineer|platform engineer|cloud engineer|data engineer|site reliability|\bsre\b|devops engineer|devsecops|security engineer|application engineer|android engineer|ios engineer|mobile engineer|database engineer|storage engineer|network engineer|performance engineer|production engineer|reliability engineer|developer productivity|build engineer)\b/i;
 
 const EE_SIGNAL_RE =
-  /\b(electrical engineering|\bee\b|\bece\b|electronics|vlsi|asic|rtl|fpga|verilog|systemverilog|silicon|hardware|embedded|firmware|gpu|cuda|triton|kernel|compiler|signal processing|dsp\b|audio|speech|robotics|autonomous|control systems|perception|lidar|sensor fusion|edge ai|quantization|hardware-?software|accelerator|soc\b|physical design|verification|hpc\b|infiniband|rdma|networking|low-?latency|fpga)\b/i;
+  /\b(electrical engineering|\bee\b|\bece\b|electronics|vlsi|asic|rtl|fpga|verilog|systemverilog|silicon|hardware|embedded|firmware|gpu|cuda|triton|kernel|compiler|signal processing|dsp\b|audio|speech|robotics|autonomous|control systems|perception|lidar|sensor fusion|edge ai|quantization|hardware-?software|accelerator|soc\b|physical design|verification|hpc\b|infiniband|rdma|networking|low-?latency)\b/i;
 
 const CSE_SIGNAL_RE =
-  /\b(computer science|\bcse\b|\bcs\b|llm|nlp|natural language|genai|generative ai|agentic|rag\b|distributed systems|mlops|data science|data scientist|python|pytorch|tensorflow|kubernetes|spark|databricks|software engineer|applied ai|search|retrieval|recommendation|ranking)\b/i;
+  /\b(computer science|\bcse\b|\bcs\b|software engineering|backend|distributed systems|algorithms|data structures|llm|nlp|genai|mlops|data science|python|java|golang|typescript|kubernetes|spark|databricks|applied ai|databases|microservices)\b/i;
 
 const MASTERS_SIGNAL_RE =
   /\b(master'?s|masters|\bm\.?s\.?\b|\bm\.?tech\b|\bm\.?e\.?\b|\bm\.?sc\b|\bphd\b|\bph\.?d\.?\b|graduate degree|post-?graduate|advanced degree|research publications|neurips|icml|iclr|cvpr|acl|emnlp|aaai|ieee|thesis)\b/i;
@@ -178,13 +175,18 @@ const SKILLS_DICTIONARY: Array<{ label: string; pattern: RegExp }> = [
   { label: "LLMs / GenAI", pattern: /\b(llm|llms|large language model|genai|generative ai|transformer|rag\b)\b/i },
   { label: "RL / Post-Training", pattern: /\b(reinforcement learning|rlhf|dpo|grpo|post-?training)\b/i },
   { label: "CUDA / GPU", pattern: /\b(cuda|triton|nccl|gpu|tensorrt|vllm|rocm)\b/i },
-  { label: "C++", pattern: /\bc\+\+\b/i },
   { label: "Python", pattern: /\bpython\b/i },
+  { label: "C++", pattern: /\bc\+\+\b/i },
+  { label: "Go", pattern: /\b(golang|\bgo\b(?=\s*[,/)&]|\s+programming|\s+engineer|\s+backend))\b/i },
+  { label: "Java", pattern: /\bjava\b/i },
   { label: "Rust", pattern: /\brust\b/i },
+  { label: "TypeScript / React", pattern: /\b(typescript|react|next\.?js|node\.?js)\b/i },
+  { label: "Distributed Systems", pattern: /\b(distributed systems|microservices|grpc|kafka|consensus|raft|high[\s-]*scale)\b/i },
+  { label: "Databases / SQL", pattern: /\b(postgres|postgresql|mysql|mongodb|clickhouse|redis|dynamodb|cassandra|sql\b)\b/i },
+  { label: "K8s / Cloud", pattern: /\b(kubernetes|k8s|docker|aws\b|gcp\b|azure\b|terraform|mlops|spark|ray\b)\b/i },
+  { label: "AI Silicon / RTL", pattern: /\b(verilog|systemverilog|rtl|asic|fpga|vlsi|soc\b|compiler|llvm|mlir)\b/i },
   { label: "Computer Vision", pattern: /\b(computer vision|opencv|yolo|diffusion|multimodal|3d vision)\b/i },
   { label: "NLP / Speech", pattern: /\b(nlp|natural language|asr\b|tts\b|speech|audio)\b/i },
-  { label: "MLOps / K8s", pattern: /\b(mlops|kubernetes|k8s|docker|ray\b|airflow|mlflow|spark)\b/i },
-  { label: "AI Silicon / RTL", pattern: /\b(verilog|systemverilog|rtl|asic|fpga|vlsi|soc\b|compiler|llvm|mlir)\b/i },
   { label: "Robotics / Control", pattern: /\b(robotics|ros\b|slam\b|control|sensor fusion|autonomous)\b/i },
   { label: "Quant / Stats", pattern: /\b(stochastic|time series|bayesian|optimization|statistics|quantitative)\b/i },
 ];
@@ -193,7 +195,6 @@ export function extractYearsOfExperience(text: string): {
   minYears: number | null;
   maxYears: number | null;
 } {
-  // Range patterns: "0-2 years", "1 - 3+ years", "2 to 4 years"
   const rangeRe = /\b(\d{1,2})\s*(?:to|[-–—])\s*(\d{1,2})\+?\s*(?:years?|yrs?)\b/gi;
   let minFound: number | null = null;
   let maxFound: number | null = null;
@@ -212,7 +213,6 @@ export function extractYearsOfExperience(text: string): {
     return { minYears: minFound, maxYears: maxFound };
   }
 
-  // Plus patterns: "2+ years", "at least 3 years", "minimum 5 years"
   const plusRe =
     /(?:\b(\d{1,2})\s*\+\s*(?:years?|yrs?)\b|\b(?:minimum|at least|min\.?)\s*(?:of\s*)?(\d{1,2})\s*(?:years?|yrs?)\b)/gi;
   for (const m of text.matchAll(plusRe)) {
@@ -227,16 +227,12 @@ export function extractYearsOfExperience(text: string): {
   return { minYears: minFound, maxYears: null };
 }
 
-/**
- * Extracts explicit INR annual salary in LPA (Lakhs Per Annum) from JD text or API numbers.
- */
 export function extractSalaryLpa(
   text: string,
   apiMinInr?: number | null,
   apiMaxInr?: number | null,
   apiRaw?: string | null
 ): { minLpa: number | null; maxLpa: number | null; raw: string | null } {
-  // 1. Check API-provided INR fields first (e.g. Adzuna India / JSearch)
   if (apiMinInr || apiMaxInr) {
     const minLpa = apiMinInr ? Math.round((apiMinInr / 100000) * 10) / 10 : null;
     const maxLpa = apiMaxInr ? Math.round((apiMaxInr / 100000) * 10) / 10 : null;
@@ -250,7 +246,6 @@ export function extractSalaryLpa(
     }
   }
 
-  // 2. Match explicit LPA / Lakhs patterns in text: "20-35 LPA", "₹25 LPA", "24L - 36L", "25 Lakhs per annum"
   const lpaRangeRe =
     /(?:₹|INR|Rs\.?)?\s*(\d{1,3}(?:\.\d+)?)\s*(?:L|Lakhs?|Lacs?)?\s*(?:to|[-–—])\s*(?:₹|INR|Rs\.?)?\s*(\d{1,3}(?:\.\d+)?)\s*(?:LPA|L\.P\.A\.|Lakhs?\s*(?:per\s*annum|p\.?a\.?)|Lacs?\s*(?:per\s*annum|p\.?a\.?)|L\s*(?:base|CTC|fixed))/i;
   const rMatch = text.match(lpaRangeRe);
@@ -272,7 +267,6 @@ export function extractSalaryLpa(
     }
   }
 
-  // 3. Match full INR figures: "₹24,00,000 - ₹36,00,000" or "INR 2,500,000"
   const inrRangeRe =
     /(?:₹|INR|Rs\.?)\s*([\d,]{7,10})\s*(?:to|[-–—])\s*(?:₹|INR|Rs\.?)?\s*([\d,]{7,10})/i;
   const inrRMatch = text.match(inrRangeRe);
@@ -289,17 +283,22 @@ export function extractSalaryLpa(
   return { minLpa: null, maxLpa: null, raw: null };
 }
 
-function detectDomains(title: string, body: string, companyTier?: CompanyTier): DomainTag[] {
-  const combined = `${title} ${body.slice(0, 1500)}`;
+function detectDomains(
+  title: string,
+  body: string,
+  roleTrack: RoleTrack,
+  companyTier?: CompanyTier
+): DomainTag[] {
+  const combined = `${title} ${body.slice(0, 1400)}`;
   const domains: DomainTag[] = [];
 
-  if (/\b(llm|genai|generative ai|agentic|rag\b|foundation model|post-?training|prompt|nlp|natural language|multimodal|speech|voice|audio)\b/i.test(combined)) {
+  if (/\b(llm|genai|generative ai|agentic|rag\b|foundation model|post-?training|nlp|natural language|multimodal|speech|voice|audio)\b/i.test(combined)) {
     domains.push("LLM & GenAI");
   }
   if (/\b(machine learning|deep learning|applied ai|applied scientist|ml engineer|ai engineer|ai specialist|recommendation|ranking)\b/i.test(combined)) {
     domains.push("Applied AI / ML");
   }
-  if (/\b(ai infrastructure|ai systems|ai compute|gpu|cuda|triton|kernel|inference|distributed training|flash|hpc|cluster)\b/i.test(combined)) {
+  if (/\b(ai infrastructure|ai systems|ai compute|gpu|cuda|triton|kernel|inference|distributed training|hpc|cluster)\b/i.test(combined)) {
     domains.push("AI Infrastructure & Systems");
   }
   if (/\b(computer vision|robotics|autonomous|perception|lidar|slam|control systems|sensor fusion|3d vision)\b/i.test(combined)) {
@@ -307,13 +306,13 @@ function detectDomains(title: string, body: string, companyTier?: CompanyTier): 
   }
   if (
     companyTier === "AI Silicon & EE" ||
-    /\b(silicon|asic|rtl|fpga|vlsi|verilog|systemverilog|hardware|embedded ai|edge ai|dsp|signal processing|accelerator|soc\b|compiler)\b/i.test(
+    /\b(silicon|asic|rtl|fpga|vlsi|verilog|systemverilog|hardware|embedded|firmware|dsp|signal processing|accelerator|soc\b|compiler)\b/i.test(
       title
     )
   ) {
     domains.push("AI Silicon & Hardware (EE)");
   }
-  if (/\b(data scientist|research scientist|research engineer|evaluations|applied research|statistics)\b/i.test(combined)) {
+  if (/\b(data scientist|research scientist|research engineer|evaluations|applied research)\b/i.test(combined)) {
     domains.push("Data Science & Research");
   }
   if (
@@ -326,15 +325,32 @@ function detectDomains(title: string, body: string, companyTier?: CompanyTier): 
     domains.push("MLOps & Platform");
   }
 
-  if (domains.length === 0) {
-    domains.push("Applied AI / ML");
+  // SDE / Systems Domains
+  if (/\b(backend|back-?end|distributed|api\b|microservices|storage|database|data engineer|core eng|systems engineer)\b/i.test(title) || (roleTrack === "sde" && /\b(distributed systems|backend|microservices|database)\b/i.test(combined))) {
+    domains.push("Backend & Distributed Systems");
   }
-  return domains.slice(0, 3);
+  if (/\b(full[\s-]*stack|frontend|front-?end|\bui\b|web|mobile|ios\b|android|product engineer)\b/i.test(title)) {
+    domains.push("Full-Stack & Product Eng");
+  }
+  if (/\b(cloud|infra|infrastructure|platform|sre\b|site reliability|devops|kubernetes|reliability|production engineer)\b/i.test(title)) {
+    domains.push("Cloud, Infra & Platform");
+  }
+  if (/\b(security|devsecops|cryptography|appsec|threat|kernel|network|networking)\b/i.test(title)) {
+    domains.push("Security & Systems Eng");
+  }
+
+  if (domains.length === 0) {
+    if (roleTrack === "sde") domains.push("Backend & Distributed Systems");
+    else if (roleTrack === "ee-hardware") domains.push("AI Silicon & Hardware (EE)");
+    else domains.push("Applied AI / ML");
+  }
+
+  return Array.from(new Set(domains)).slice(0, 3);
 }
 
 function buildSnippet(plain: string, title: string, company: string): string {
   if (!plain || plain.length < 40) {
-    return `${title} at ${company} in India — click Apply / View JD for complete role requirements and team details.`;
+    return `${title} at ${company} in India — click Apply Direct to review full job details on the official career portal.`;
   }
   const cleaned = plain
     .replace(/^(about\s+the\s+role|about\s+us|job\s+description|overview|position\s+summary)[:\s-]*/i, "")
@@ -346,11 +362,11 @@ function buildSnippet(plain: string, title: string, company: string): string {
 }
 
 /**
- * Classifies and filters a raw ATS/aggregator posting against all user requirements:
+ * Classifies and filters a raw ATS/aggregator posting for:
  * - India location
- * - Technical AI/ML / CSE / EE Masters-relevant domain
- * - Full-Time New Grad / Early-Career OR AI/ML Internship (plus optional mid-level up to 5y)
- * - Base fixed salary > 20 LPA (explicitly verified >= 20 LPA OR curated Tier-1 >20 LPA employer)
+ * - Technical AI/ML, EE/Silicon/Quant, OR SDE/Systems roles
+ * - Full-Time New Grad / Early-Career / Mid (<=5y) OR Internships
+ * - Base fixed salary > 20 LPA (explicit >= 20 LPA OR curated Tier-1 >20 LPA employer)
  */
 export function classifyAndFilterJob(
   raw: RawJobInput,
@@ -363,7 +379,7 @@ export function classifyAndFilterJob(
   const loc = detectIndiaLocation(raw.location || "", raw.allLocations);
   if (!loc.isIndia) return null;
 
-  // 2. Reject non-technical roles
+  // 2. Reject non-engineering roles
   if (NON_TECH_TITLE_RE.test(title)) return null;
 
   // 3. Reject executive / principal / staff / manager roles
@@ -376,34 +392,40 @@ export function classifyAndFilterJob(
       : "";
 
   const companyConfig = raw.companyConfig;
-  const isAiOrSiliconOrQuantCompany =
-    companyConfig?.tier === "Frontier AI" ||
-    companyConfig?.tier === "AI Silicon & EE" ||
-    companyConfig?.tier === "Quant / HFT";
+  const titleMatchesAiMl = AIML_TITLE_RE.test(title);
+  const titleMatchesEeQuant = EE_HARDWARE_QUANT_TITLE_RE.test(title);
+  const titleMatchesSde = SDE_TITLE_RE.test(title);
 
-  // 4. Verify AI/ML or EE/AI-adjacent relevance
-  const titleMatchesAiMl = STRONG_AIML_TITLE_RE.test(title);
-  if (!titleMatchesAiMl && NON_AIML_SWE_TITLE_RE.test(title)) {
+  // Must be a genuine technical engineering / research / science / hardware / quant role
+  if (!titleMatchesAiMl && !titleMatchesEeQuant && !titleMatchesSde) {
     return null;
   }
-  const isLabTechRole = isAiOrSiliconOrQuantCompany && LAB_GENERAL_TECH_TITLE_RE.test(title);
-  const bodyHasStrongAiMl = STRONG_AIML_BODY_RE.test(plainBody.slice(0, 2200));
 
-  if (!titleMatchesAiMl && !isLabTechRole) {
-    // Allow general grad/intern roles at non-lab companies ONLY if department explicitly mentions AI/ML/Data Science
-    const deptMatches = raw.department ? /\b(ai\b|ml\b|machine learning|data science|research|deep learning|llm|genai|robotics|autonomous|silicon|hardware)\b/i.test(raw.department) : false;
-    const isGradOrIntern = INTERN_TITLE_RE.test(title) || NEW_GRAD_TITLE_RE.test(title);
-    if (!(deptMatches && (isGradOrIntern || bodyHasStrongAiMl))) {
-      return null;
-    }
+  // Determine Primary Role Track
+  let roleTrack: RoleTrack;
+  if (titleMatchesAiMl) {
+    roleTrack = "ai-ml";
+  } else if (
+    titleMatchesEeQuant ||
+    companyConfig?.tier === "AI Silicon & EE" ||
+    companyConfig?.tier === "Quant / HFT"
+  ) {
+    roleTrack = "ee-hardware";
+  } else if (
+    companyConfig?.tier === "Frontier AI" &&
+    /\b(research|model|training|inference|agent)\b/i.test(title)
+  ) {
+    roleTrack = "ai-ml";
+  } else {
+    roleTrack = "sde";
   }
 
-  // 5. Role type & experience level
+  // 4. Role type & experience level
   const isIntern = INTERN_TITLE_RE.test(title);
   const roleType: RoleType = isIntern ? "internship" : "full-time";
   const { minYears, maxYears } = extractYearsOfExperience(`${title} ${plainBody.slice(0, 4000)}`);
 
-  // Hard reject full-time jobs explicitly requiring 6+ years of experience (not for Masters grads)
+  // Hard reject full-time jobs explicitly requiring 6+ years of experience
   if (!isIntern && minYears !== null && minYears >= 6) {
     return null;
   }
@@ -422,7 +444,7 @@ export function classifyAndFilterJob(
     experienceLevel = "early-career";
   }
 
-  // 6. Compensation > 20 LPA Gate
+  // 5. Compensation > 20 LPA Gate
   const salary = extractSalaryLpa(
     `${title} ${plainBody}`,
     raw.salaryMinInr,
@@ -440,14 +462,17 @@ export function classifyAndFilterJob(
     TIER1_INDIA_COMPANY_PATTERNS.some((re) => re.test(raw.company));
 
   let compStatus: CompStatus;
-  if (!isIntern && salary.minLpa !== null && (salary.minLpa >= 20 || (salary.maxLpa !== null && salary.maxLpa >= 20))) {
+  if (
+    !isIntern &&
+    salary.minLpa !== null &&
+    (salary.minLpa >= 20 || (salary.maxLpa !== null && salary.maxLpa >= 20))
+  ) {
     compStatus = "verified_20plus";
   } else if (isIntern && isTier1Company) {
     compStatus = "intern_tier1";
   } else if (!isIntern && isTier1Company) {
     compStatus = "tier1_est_20plus";
   } else {
-    // Unknown company without stated >=20 LPA compensation -> exclude
     return null;
   }
 
@@ -457,12 +482,18 @@ export function classifyAndFilterJob(
       ? salary.raw
       : companyConfig?.estimatedBaseLpa || "₹22–40 LPA base (est.)";
 
-  // 7. CSE / EE Degree Fit & Masters Signal
+  // 6. CSE / EE Degree Fit & Masters Signal
   const fullText = `${title} ${raw.department || ""} ${plainBody.slice(0, 3000)}`;
-  const hasEe = EE_SIGNAL_RE.test(fullText) || Boolean(companyConfig?.eeStrong);
-  const hasCse = CSE_SIGNAL_RE.test(fullText) || titleMatchesAiMl;
+  const hasEe =
+    roleTrack === "ee-hardware" ||
+    EE_SIGNAL_RE.test(fullText) ||
+    Boolean(companyConfig?.eeStrong);
+  const hasCse =
+    roleTrack === "sde" ||
+    roleTrack === "ai-ml" ||
+    CSE_SIGNAL_RE.test(fullText);
 
-  let degreeFit: DegreeFit = "CSE/EE";
+  let degreeFit: DegreeFit = "CSE";
   if (hasEe && hasCse) {
     degreeFit = "CSE/EE";
   } else if (hasEe && !hasCse) {
@@ -475,23 +506,24 @@ export function classifyAndFilterJob(
     MASTERS_SIGNAL_RE.test(fullText) ||
     isIntern ||
     experienceLevel === "new-grad" ||
-    /\b(research|scientist|ml\b|machine learning|deep learning|silicon|quant)\b/i.test(title);
+    roleTrack === "ai-ml" ||
+    roleTrack === "ee-hardware";
 
-  // 8. Domains & Skills
-  const domains = detectDomains(title, plainBody, companyConfig?.tier);
+  // 7. Domains & Skills
+  const domains = detectDomains(title, plainBody, roleTrack, companyConfig?.tier);
   const skills = SKILLS_DICTIONARY.filter((s) => s.pattern.test(fullText))
     .map((s) => s.label)
     .slice(0, 6);
 
-  // 9. Match Score (0–100) tuned for Masters CSE/EE AI/ML > 20 LPA
+  // 8. Relevance Score (0–99)
   let score = 55;
-  if (titleMatchesAiMl) score += 12;
+  if (roleTrack === "ai-ml" || roleTrack === "ee-hardware") score += 10;
+  else score += 6;
   if (experienceLevel === "new-grad" || experienceLevel === "intern") score += 14;
   else if (experienceLevel === "early-career") score += 8;
-  if (mastersFriendly) score += 7;
+  if (mastersFriendly) score += 6;
   if (compStatus === "verified_20plus") score += 8;
   if (companyConfig?.tier === "Frontier AI" || companyConfig?.tier === "Quant / HFT") score += 6;
-  if (degreeFit === "CSE/EE" || degreeFit === "EE") score += 4;
   if (minYears !== null && minYears <= 2) score += 5;
   score = Math.min(99, Math.max(40, score));
 
@@ -514,6 +546,7 @@ export function classifyAndFilterJob(
     cities: loc.cities,
     isRemoteIndia: loc.isRemoteIndia,
     roleType,
+    roleTrack,
     experienceLevel,
     minYearsExp: minYears,
     maxYearsExp: maxYears,

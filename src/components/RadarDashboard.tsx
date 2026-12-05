@@ -4,8 +4,12 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Bookmark,
   Briefcase,
+  Building2,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
+  Code2,
   Cpu,
   ExternalLink,
   Filter,
@@ -18,11 +22,14 @@ import {
   Search,
   SlidersHorizontal,
   Sparkles,
+  TrendingUp,
   X,
 } from "lucide-react";
 import type {
+  CompanyMarketPulse,
   DomainTag,
   JobPosting,
+  RoleTrack,
   SyncRunSummary,
 } from "@/lib/types";
 import {
@@ -44,8 +51,10 @@ export interface InitialDashboardPayload {
 }
 
 type RoleFilter = "all" | "full-time" | "internship";
+type TrackFilter = "all" | RoleTrack;
 type LevelFilter = "grad_early" | "strict_grad" | "all_levels";
 type DegreeFilter = "all" | "EE" | "CSE";
+type TimeWindowFilter = "all" | "24h" | "72h" | "7d" | "14d";
 type SortOption = "newest" | "match" | "comp";
 
 const ALL_DOMAINS: DomainTag[] = [
@@ -57,6 +66,10 @@ const ALL_DOMAINS: DomainTag[] = [
   "Data Science & Research",
   "Quant & Algorithmic ML",
   "MLOps & Platform",
+  "Backend & Distributed Systems",
+  "Full-Stack & Product Eng",
+  "Cloud, Infra & Platform",
+  "Security & Systems Eng",
 ];
 
 const TIER_COMP_RANK: Record<string, number> = {
@@ -67,6 +80,21 @@ const TIER_COMP_RANK: Record<string, number> = {
   "High-Growth AI": 2,
   "India Unicorn": 1,
 };
+
+function trackLabel(track: RoleTrack): string {
+  if (track === "ai-ml") return "AI / ML";
+  if (track === "ee-hardware") return "EE / Silicon / Quant";
+  return "SDE / Systems";
+}
+
+function matchesTimeWindow(job: JobPosting, window: TimeWindowFilter): boolean {
+  if (window === "all") return true;
+  if (window === "24h") return job.isNewSinceLastSync || isPostedWithinHours(job.postedAt, 24);
+  if (window === "72h") return job.isNewSinceLastSync || isPostedWithinHours(job.postedAt, 72);
+  if (window === "7d") return isPostedWithinHours(job.postedAt, 24 * 7);
+  if (window === "14d") return isPostedWithinHours(job.postedAt, 24 * 14);
+  return true;
+}
 
 export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }) {
   const [jobs, setJobs] = useState<JobPosting[]>(initial.jobs);
@@ -82,14 +110,20 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
 
   // Filters
   const [searchQuery, setSearchQuery] = useState("");
+  const [trackFilter, setTrackFilter] = useState<TrackFilter>("all");
   const [roleFilter, setRoleFilter] = useState<RoleFilter>("all");
   const [levelFilter, setLevelFilter] = useState<LevelFilter>("grad_early");
   const [degreeFilter, setDegreeFilter] = useState<DegreeFilter>("all");
   const [domainFilter, setDomainFilter] = useState<string>("all");
   const [cityFilter, setCityFilter] = useState<string>("all");
-  const [freshOnly, setFreshOnly] = useState(false);
+  const [companyFilter, setCompanyFilter] = useState<string>("all");
+  const [timeWindow, setTimeWindow] = useState<TimeWindowFilter>("all");
   const [savedOnly, setSavedOnly] = useState(false);
   const [sortBy, setSortBy] = useState<SortOption>("newest");
+
+  // Market Pulse panel controls
+  const [pulseExpanded, setPulseExpanded] = useState(true);
+  const [pulseShowAllCompanies, setPulseShowAllCompanies] = useState(false);
 
   // User local tracking (Saved & Applied)
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
@@ -99,7 +133,6 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
   const [selectedJob, setSelectedJob] = useState<JobPosting | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
-  // Hydrate saved & applied from localStorage
   useEffect(() => {
     try {
       const savedRaw = localStorage.getItem("aiml_radar_saved_v1");
@@ -171,7 +204,7 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
         setSyncNotice(
           data.cached
             ? "Already up to date (synced moments ago)."
-            : `Synced ${data.totalJobs} live India AI/ML roles across Tier-1 boards.`
+            : `Synced ${data.totalJobs} live India AI/ML, SDE & EE roles across Tier-1 boards.`
         );
       }
     } catch {
@@ -181,7 +214,6 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
     }
   }, [isSyncing]);
 
-  // Tick countdown every 30s and auto-pull fresh data when 4-hour cycle expires
   useEffect(() => {
     const id = setInterval(() => {
       const now = Date.now();
@@ -193,7 +225,7 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
     return () => clearInterval(id);
   }, [nextSyncAt, fetchLatestFromApi]);
 
-  // Available cities derived dynamically from live jobs
+  // Dynamic city & company facets
   const availableCities = useMemo(() => {
     const counts = new Map<string, number>();
     for (const j of jobs) {
@@ -206,8 +238,61 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
       .map(([city, count]) => ({ city, count }));
   }, [jobs]);
 
-  // KPI metrics
+  // Live Market Pulse per company (sorted by latest newly released jobs)
+  const companyPulses = useMemo<CompanyMarketPulse[]>(() => {
+    const map = new Map<string, CompanyMarketPulse>();
+    for (const j of jobs) {
+      let entry = map.get(j.companySlug);
+      if (!entry) {
+        entry = {
+          company: j.company,
+          companySlug: j.companySlug,
+          companyTier: j.companyTier,
+          totalOpenings: 0,
+          aiMlCount: 0,
+          sdeCount: 0,
+          eeCount: 0,
+          internCount: 0,
+          newIn24h: 0,
+          newIn72h: 0,
+          newIn7d: 0,
+          latestPostedAt: j.postedAt,
+          estimatedBaseLpa: j.estimatedBandLpa,
+        };
+        map.set(j.companySlug, entry);
+      }
+      entry.totalOpenings++;
+      if (j.roleTrack === "ai-ml") entry.aiMlCount++;
+      else if (j.roleTrack === "ee-hardware") entry.eeCount++;
+      else entry.sdeCount++;
+      if (j.roleType === "internship") entry.internCount++;
+      if (j.isNewSinceLastSync || isPostedWithinHours(j.postedAt, 24)) entry.newIn24h++;
+      if (j.isNewSinceLastSync || isPostedWithinHours(j.postedAt, 72)) entry.newIn72h++;
+      if (isPostedWithinHours(j.postedAt, 24 * 7)) entry.newIn7d++;
+      if (Date.parse(j.postedAt) > Date.parse(entry.latestPostedAt)) {
+        entry.latestPostedAt = j.postedAt;
+      }
+    }
+
+    return Array.from(map.values()).sort((a, b) => {
+      if (b.newIn72h !== a.newIn72h) return b.newIn72h - a.newIn72h;
+      const tDiff = Date.parse(b.latestPostedAt) - Date.parse(a.latestPostedAt);
+      if (tDiff !== 0) return tDiff;
+      return b.totalOpenings - a.totalOpenings;
+    });
+  }, [jobs, nowTick]);
+
+  const visibleCompanyPulses = useMemo(() => {
+    const recent = companyPulses.filter((c) => c.newIn7d > 0);
+    const list = pulseShowAllCompanies || recent.length === 0 ? companyPulses : recent;
+    return pulseShowAllCompanies ? list : list.slice(0, 10);
+  }, [companyPulses, pulseShowAllCompanies]);
+
+  // Track & KPI metrics
   const metrics = useMemo(() => {
+    const aiMl = jobs.filter((j) => j.roleTrack === "ai-ml").length;
+    const sde = jobs.filter((j) => j.roleTrack === "sde").length;
+    const ee = jobs.filter((j) => j.roleTrack === "ee-hardware").length;
     const gradEarly = jobs.filter(
       (j) =>
         j.experienceLevel === "new-grad" ||
@@ -215,20 +300,29 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
         j.experienceLevel === "intern"
     ).length;
     const internships = jobs.filter((j) => j.roleType === "internship").length;
-    const eeFit = jobs.filter(
-      (j) => j.degreeFit === "EE" || j.degreeFit === "CSE/EE"
-    ).length;
     const fresh72h = jobs.filter(
       (j) => j.isNewSinceLastSync || isPostedWithinHours(j.postedAt, 72)
     ).length;
-    return { total: jobs.length, gradEarly, internships, eeFit, fresh72h };
-  }, [jobs, nowTick]);
+    const activeCompanies7d = companyPulses.filter((c) => c.newIn7d > 0).length;
+    return {
+      total: jobs.length,
+      aiMl,
+      sde,
+      ee,
+      gradEarly,
+      internships,
+      fresh72h,
+      activeCompanies: companyPulses.length,
+      activeCompanies7d,
+    };
+  }, [jobs, companyPulses, nowTick]);
 
   // Filtered + Sorted jobs
   const filteredJobs = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
 
     const list = jobs.filter((job) => {
+      if (trackFilter !== "all" && job.roleTrack !== trackFilter) return false;
       if (roleFilter !== "all" && job.roleType !== roleFilter) return false;
 
       if (levelFilter === "strict_grad") {
@@ -253,7 +347,11 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
         return false;
       }
 
-      if (freshOnly && !job.isNewSinceLastSync && !isPostedWithinHours(job.postedAt, 72)) {
+      if (companyFilter !== "all" && job.companySlug !== companyFilter) {
+        return false;
+      }
+
+      if (!matchesTimeWindow(job, timeWindow)) {
         return false;
       }
 
@@ -262,7 +360,7 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
       }
 
       if (q) {
-        const haystack = `${job.title} ${job.company} ${job.location} ${job.companyTier} ${job.domains.join(" ")} ${job.skills.join(" ")} ${job.snippet}`.toLowerCase();
+        const haystack = `${job.title} ${job.company} ${job.location} ${job.companyTier} ${job.roleTrack} ${job.domains.join(" ")} ${job.skills.join(" ")} ${job.snippet}`.toLowerCase();
         if (!haystack.includes(q)) return false;
       }
 
@@ -283,12 +381,14 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
   }, [
     jobs,
     searchQuery,
+    trackFilter,
     roleFilter,
     levelFilter,
     degreeFilter,
     domainFilter,
     cityFilter,
-    freshOnly,
+    companyFilter,
+    timeWindow,
     savedOnly,
     savedIds,
     sortBy,
@@ -296,24 +396,33 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
 
   const hasActiveFilters =
     searchQuery.trim() !== "" ||
+    trackFilter !== "all" ||
     roleFilter !== "all" ||
     levelFilter !== "grad_early" ||
     degreeFilter !== "all" ||
     domainFilter !== "all" ||
     cityFilter !== "all" ||
-    freshOnly ||
+    companyFilter !== "all" ||
+    timeWindow !== "all" ||
     savedOnly;
 
   const resetFilters = () => {
     setSearchQuery("");
+    setTrackFilter("all");
     setRoleFilter("all");
     setLevelFilter("grad_early");
     setDegreeFilter("all");
     setDomainFilter("all");
     setCityFilter("all");
-    setFreshOnly(false);
+    setCompanyFilter("all");
+    setTimeWindow("all");
     setSavedOnly(false);
   };
+
+  const selectedCompanyName =
+    companyFilter !== "all"
+      ? companyPulses.find((c) => c.companySlug === companyFilter)?.company || companyFilter
+      : null;
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -339,7 +448,7 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <span className="font-bold tracking-tight text-base truncate">
-                  AI/ML Grad Radar
+                  India Grad Tech Radar
                 </span>
                 <span
                   className="hidden sm:inline-flex items-center text-[11px] font-semibold font-mono-code px-2 py-0.5 rounded-full"
@@ -348,14 +457,14 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
                     color: "var(--comp)",
                   }}
                 >
-                  INDIA · &gt;20 LPA
+                  AI/ML · SDE · EE · &gt;20 LPA
                 </span>
               </div>
               <p
                 className="text-xs truncate"
                 style={{ color: "var(--text-secondary)" }}
               >
-                MS (CSE / EE) &amp; New Grad · Auto-updates every {refreshIntervalHours}h
+                Live ATS market pulse · Auto-updates every {refreshIntervalHours}h
               </p>
             </div>
           </div>
@@ -368,7 +477,11 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
                 borderColor: "var(--border-subtle)",
                 color: "var(--text-secondary)",
               }}
-              title={lastSyncedAt ? `Last synced: ${new Date(lastSyncedAt).toLocaleString("en-IN")}` : "Not yet synced"}
+              title={
+                lastSyncedAt
+                  ? `Last synced: ${new Date(lastSyncedAt).toLocaleString("en-IN")}`
+                  : "Not yet synced"
+              }
             >
               <span
                 className="w-2 h-2 rounded-full animate-pulse"
@@ -435,25 +548,32 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
           </div>
         )}
 
-        {/* Hero Summary & Quick KPI Strip */}
+        {/* Hero Summary & Quick Track + KPI Strip */}
         <section className="space-y-4">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
             <div>
               <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
-                Live India AI/ML Graduate &amp; Masters Roles
+                Live India AI/ML, SDE &amp; EE Graduate Market
               </h1>
               <p
                 className="text-sm mt-1 max-w-2xl"
                 style={{ color: "var(--text-secondary)" }}
               >
-                Direct career-page feed across 48 verified Frontier AI, Silicon/EE, Quant, and Big Tech boards in India — filtered for{" "}
+                Tracking{" "}
                 <strong style={{ color: "var(--text-primary)" }}>
-                  CSE &amp; EE Masters / New Grads + Research Internships
+                  54 live Tier-1 career boards
+                </strong>{" "}
+                for newly released{" "}
+                <strong style={{ color: "var(--text-primary)" }}>
+                  AI/ML, SDE/Systems, Hardware/EE &amp; Internships
                 </strong>{" "}
                 at <strong style={{ color: "var(--comp)" }}>&gt;₹20 LPA fixed base</strong>.
               </p>
             </div>
-            <div className="flex md:hidden items-center gap-2 text-xs font-mono-code" style={{ color: "var(--text-muted)" }}>
+            <div
+              className="flex md:hidden items-center gap-2 text-xs font-mono-code"
+              style={{ color: "var(--text-muted)" }}
+            >
               <Clock className="w-3.5 h-3.5" aria-hidden="true" />
               <span>
                 Synced {formatRelativeTime(lastSyncedAt)} · Next in {formatCountdown(nextSyncAt)}
@@ -461,144 +581,290 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          {/* Primary Role Track Switcher */}
+          <div
+            className="grid grid-cols-2 lg:grid-cols-5 gap-3"
+            role="group"
+            aria-label="Filter by role track or freshness"
+          >
             <button
               type="button"
               onClick={() => {
-                setLevelFilter("grad_early");
-                setRoleFilter("all");
-                setFreshOnly(false);
+                setTrackFilter("all");
+                setTimeWindow("all");
                 setSavedOnly(false);
               }}
+              aria-pressed={trackFilter === "all" && timeWindow === "all" && !savedOnly}
               className="text-left p-3.5 rounded-xl border transition-colors cursor-pointer"
               style={{
                 backgroundColor:
-                  levelFilter === "grad_early" && roleFilter === "all" && !freshOnly && !savedOnly
+                  trackFilter === "all" && timeWindow === "all" && !savedOnly
                     ? "var(--brand-soft)"
                     : "var(--bg-surface)",
                 borderColor:
-                  levelFilter === "grad_early" && roleFilter === "all" && !freshOnly && !savedOnly
+                  trackFilter === "all" && timeWindow === "all" && !savedOnly
                     ? "var(--brand)"
                     : "var(--border-subtle)",
               }}
             >
               <div className="text-xs font-medium" style={{ color: "var(--text-secondary)" }}>
-                Grad &amp; Early Career
+                All &gt;20 LPA Roles
               </div>
-              <div className="text-2xl font-bold font-mono-code mt-1">
-                {metrics.gradEarly}
-              </div>
+              <div className="text-2xl font-bold font-mono-code mt-1">{metrics.total}</div>
               <div className="text-[11px] mt-0.5" style={{ color: "var(--text-muted)" }}>
-                0–3y MS / New Grad
+                {metrics.gradEarly} Grad/Early · {metrics.internships} Interns
               </div>
             </button>
 
             <button
               type="button"
               onClick={() => {
-                setRoleFilter(roleFilter === "internship" ? "all" : "internship");
-                setLevelFilter("all_levels");
+                setTrackFilter(trackFilter === "ai-ml" ? "all" : "ai-ml");
                 setSavedOnly(false);
               }}
+              aria-pressed={trackFilter === "ai-ml"}
               className="text-left p-3.5 rounded-xl border transition-colors cursor-pointer"
               style={{
                 backgroundColor:
-                  roleFilter === "internship" ? "var(--brand-soft)" : "var(--bg-surface)",
+                  trackFilter === "ai-ml" ? "var(--brand-soft)" : "var(--bg-surface)",
                 borderColor:
-                  roleFilter === "internship" ? "var(--brand)" : "var(--border-subtle)",
+                  trackFilter === "ai-ml" ? "var(--brand)" : "var(--border-subtle)",
               }}
             >
-              <div className="text-xs font-medium" style={{ color: "var(--text-secondary)" }}>
-                AI/ML Internships
+              <div
+                className="text-xs font-medium flex items-center gap-1"
+                style={{ color: "var(--text-secondary)" }}
+              >
+                <Sparkles className="w-3.5 h-3.5" style={{ color: "var(--brand)" }} aria-hidden="true" />
+                AI / ML &amp; Research
               </div>
-              <div className="text-2xl font-bold font-mono-code mt-1">
-                {metrics.internships}
-              </div>
+              <div className="text-2xl font-bold font-mono-code mt-1">{metrics.aiMl}</div>
               <div className="text-[11px] mt-0.5" style={{ color: "var(--text-muted)" }}>
-                Research &amp; Co-ops
+                LLM, Applied AI, ML, Data Sci
               </div>
             </button>
 
             <button
               type="button"
               onClick={() => {
-                setDegreeFilter(degreeFilter === "EE" ? "all" : "EE");
+                setTrackFilter(trackFilter === "sde" ? "all" : "sde");
                 setSavedOnly(false);
               }}
+              aria-pressed={trackFilter === "sde"}
               className="text-left p-3.5 rounded-xl border transition-colors cursor-pointer"
               style={{
                 backgroundColor:
-                  degreeFilter === "EE" ? "var(--ee-soft)" : "var(--bg-surface)",
+                  trackFilter === "sde" ? "var(--comp-soft)" : "var(--bg-surface)",
                 borderColor:
-                  degreeFilter === "EE" ? "var(--ee)" : "var(--border-subtle)",
+                  trackFilter === "sde" ? "var(--comp)" : "var(--border-subtle)",
               }}
             >
-              <div className="text-xs font-medium" style={{ color: "var(--text-secondary)" }}>
-                EE / Silicon / Systems
+              <div
+                className="text-xs font-medium flex items-center gap-1"
+                style={{ color: "var(--text-secondary)" }}
+              >
+                <Code2 className="w-3.5 h-3.5" style={{ color: "var(--comp)" }} aria-hidden="true" />
+                SDE &amp; Systems
               </div>
-              <div className="text-2xl font-bold font-mono-code mt-1">
-                {metrics.eeFit}
-              </div>
+              <div className="text-2xl font-bold font-mono-code mt-1">{metrics.sde}</div>
               <div className="text-[11px] mt-0.5" style={{ color: "var(--text-muted)" }}>
-                CUDA, RTL, Robotics, Quant
+                Backend, Full-Stack, Infra
               </div>
             </button>
 
             <button
               type="button"
               onClick={() => {
-                setFreshOnly((v) => !v);
+                setTrackFilter(trackFilter === "ee-hardware" ? "all" : "ee-hardware");
                 setSavedOnly(false);
               }}
+              aria-pressed={trackFilter === "ee-hardware"}
               className="text-left p-3.5 rounded-xl border transition-colors cursor-pointer"
               style={{
-                backgroundColor: freshOnly ? "var(--amber-soft)" : "var(--bg-surface)",
-                borderColor: freshOnly ? "var(--amber)" : "var(--border-subtle)",
+                backgroundColor:
+                  trackFilter === "ee-hardware" ? "var(--ee-soft)" : "var(--bg-surface)",
+                borderColor:
+                  trackFilter === "ee-hardware" ? "var(--ee)" : "var(--border-subtle)",
               }}
             >
-              <div className="text-xs font-medium flex items-center gap-1" style={{ color: "var(--text-secondary)" }}>
+              <div
+                className="text-xs font-medium flex items-center gap-1"
+                style={{ color: "var(--text-secondary)" }}
+              >
+                <Cpu className="w-3.5 h-3.5" style={{ color: "var(--ee)" }} aria-hidden="true" />
+                EE / Silicon / Quant
+              </div>
+              <div className="text-2xl font-bold font-mono-code mt-1">{metrics.ee}</div>
+              <div className="text-[11px] mt-0.5" style={{ color: "var(--text-muted)" }}>
+                GPU, RTL, Compilers, HFT
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setTimeWindow(timeWindow === "72h" ? "all" : "72h");
+                setSavedOnly(false);
+              }}
+              aria-pressed={timeWindow === "72h"}
+              className="text-left p-3.5 rounded-xl border transition-colors cursor-pointer col-span-2 lg:col-span-1"
+              style={{
+                backgroundColor:
+                  timeWindow === "72h" ? "var(--amber-soft)" : "var(--bg-surface)",
+                borderColor:
+                  timeWindow === "72h" ? "var(--amber)" : "var(--border-subtle)",
+              }}
+            >
+              <div
+                className="text-xs font-medium flex items-center gap-1"
+                style={{ color: "var(--text-secondary)" }}
+              >
                 <Flame className="w-3.5 h-3.5" style={{ color: "var(--amber)" }} aria-hidden="true" />
-                Fresh (&lt;72h)
+                New in Last 72h
               </div>
-              <div className="text-2xl font-bold font-mono-code mt-1">
-                {metrics.fresh72h}
-              </div>
+              <div className="text-2xl font-bold font-mono-code mt-1">{metrics.fresh72h}</div>
               <div className="text-[11px] mt-0.5" style={{ color: "var(--text-muted)" }}>
-                Newly posted / spotted
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setLevelFilter("all_levels");
-                setRoleFilter("all");
-                setFreshOnly(false);
-                setSavedOnly(false);
-              }}
-              className="text-left p-3.5 rounded-xl border transition-colors cursor-pointer col-span-2 sm:col-span-1"
-              style={{
-                backgroundColor:
-                  levelFilter === "all_levels" && roleFilter === "all" && !freshOnly && !savedOnly
-                    ? "var(--comp-soft)"
-                    : "var(--bg-surface)",
-                borderColor:
-                  levelFilter === "all_levels" && roleFilter === "all" && !freshOnly && !savedOnly
-                    ? "var(--comp)"
-                    : "var(--border-subtle)",
-              }}
-            >
-              <div className="text-xs font-medium" style={{ color: "var(--text-secondary)" }}>
-                All &gt;20 LPA Tracked
-              </div>
-              <div className="text-2xl font-bold font-mono-code mt-1">
-                {metrics.total}
-              </div>
-              <div className="text-[11px] mt-0.5" style={{ color: "var(--text-muted)" }}>
-                Incl. Mid/Sr (≤5y)
+                Across {metrics.activeCompanies7d} companies (7d)
               </div>
             </button>
           </div>
+        </section>
+
+        {/* Live Market Pulse — Companies Actively Releasing Jobs */}
+        <section
+          aria-label="Companies actively releasing new jobs"
+          className="rounded-2xl border overflow-hidden"
+          style={{
+            backgroundColor: "var(--bg-surface)",
+            borderColor: "var(--border-subtle)",
+          }}
+        >
+          <div
+            className="px-4 py-3 flex flex-wrap items-center justify-between gap-2 border-b"
+            style={{ borderColor: pulseExpanded ? "var(--border-subtle)" : "transparent" }}
+          >
+            <div className="flex items-center gap-2">
+              <TrendingUp className="w-4 h-4" style={{ color: "var(--comp)" }} aria-hidden="true" />
+              <h2 className="text-sm font-bold tracking-tight">
+                Market Pulse — Companies Releasing Jobs
+              </h2>
+              <span
+                className="text-[11px] font-mono-code px-2 py-0.5 rounded-full"
+                style={{
+                  backgroundColor: "var(--bg-subtle)",
+                  color: "var(--text-secondary)",
+                }}
+              >
+                {metrics.activeCompanies} hiring now
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2">
+              {pulseExpanded && (
+                <button
+                  type="button"
+                  onClick={() => setPulseShowAllCompanies((v) => !v)}
+                  className="text-xs font-medium px-2.5 py-1 rounded-lg border cursor-pointer"
+                  style={{
+                    backgroundColor: "var(--bg-canvas)",
+                    borderColor: "var(--border-subtle)",
+                    color: "var(--text-secondary)",
+                  }}
+                >
+                  {pulseShowAllCompanies
+                    ? "Show Recently Active (7d)"
+                    : `Show All ${companyPulses.length} Companies`}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setPulseExpanded((v) => !v)}
+                aria-expanded={pulseExpanded}
+                className="inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded-lg cursor-pointer"
+                style={{ color: "var(--text-secondary)" }}
+              >
+                {pulseExpanded ? (
+                  <>
+                    Hide <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
+                  </>
+                ) : (
+                  <>
+                    Show <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+
+          {pulseExpanded && (
+            <div className="p-3.5 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5">
+              {visibleCompanyPulses.map((c) => {
+                const isSelected = companyFilter === c.companySlug;
+                return (
+                  <button
+                    key={c.companySlug}
+                    type="button"
+                    onClick={() => {
+                      setCompanyFilter(isSelected ? "all" : c.companySlug);
+                      if (!isSelected) {
+                        setLevelFilter("all_levels");
+                      }
+                    }}
+                    aria-pressed={isSelected}
+                    className="text-left p-2.5 rounded-xl border transition-colors cursor-pointer"
+                    style={{
+                      backgroundColor: isSelected
+                        ? "var(--brand-soft)"
+                        : "var(--bg-canvas)",
+                      borderColor: isSelected
+                        ? "var(--brand)"
+                        : "var(--border-subtle)",
+                    }}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-xs font-bold truncate" style={{ color: "var(--text-primary)" }}>
+                        {c.company}
+                      </span>
+                      <span
+                        className="text-[11px] font-mono-code font-semibold px-1.5 py-0.5 rounded shrink-0"
+                        style={{
+                          backgroundColor: "var(--bg-subtle)",
+                          color: "var(--text-primary)",
+                        }}
+                      >
+                        {c.totalOpenings}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-1 mt-1.5 text-[11px]">
+                      {c.newIn72h > 0 ? (
+                        <span
+                          className="font-semibold inline-flex items-center gap-0.5"
+                          style={{ color: "var(--amber)" }}
+                        >
+                          <Flame className="w-3 h-3" aria-hidden="true" />
+                          {c.newIn72h} new (72h)
+                        </span>
+                      ) : (
+                        <span style={{ color: "var(--text-muted)" }}>
+                          {formatRelativeTime(c.latestPostedAt)}
+                        </span>
+                      )}
+                      <span className="font-mono-code text-[10px]" style={{ color: "var(--text-muted)" }}>
+                        {[
+                          c.aiMlCount > 0 ? `${c.aiMlCount}AI` : "",
+                          c.sdeCount > 0 ? `${c.sdeCount}SDE` : "",
+                          c.eeCount > 0 ? `${c.eeCount}EE` : "",
+                        ]
+                          .filter(Boolean)
+                          .join("·")}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </section>
 
         {/* Filter & Search Bar */}
@@ -621,7 +887,7 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search title, company, skill (PyTorch, CUDA, LLM, Quant, Sarvam, OpenAI...)"
+                placeholder="Search title, company, stack (SDE, Backend, PyTorch, Go, C++, CUDA, Stripe, OpenAI...)"
                 aria-label="Search jobs by title, company, or skill"
                 className="w-full pl-10 pr-4 py-2.5 rounded-xl text-sm border"
                 style={{
@@ -634,9 +900,9 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
 
             <div className="flex flex-wrap items-center gap-2">
               <select
-                value={domainFilter}
-                onChange={(e) => setDomainFilter(e.target.value)}
-                aria-label="Filter by AI/ML domain"
+                value={companyFilter}
+                onChange={(e) => setCompanyFilter(e.target.value)}
+                aria-label="Filter by company"
                 className="px-3 py-2.5 rounded-xl text-sm border cursor-pointer"
                 style={{
                   backgroundColor: "var(--bg-canvas)",
@@ -644,7 +910,26 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
                   color: "var(--text-primary)",
                 }}
               >
-                <option value="all">All AI/ML Domains</option>
+                <option value="all">All Companies ({companyPulses.length})</option>
+                {companyPulses.map((c) => (
+                  <option key={c.companySlug} value={c.companySlug}>
+                    {c.company} ({c.totalOpenings})
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={domainFilter}
+                onChange={(e) => setDomainFilter(e.target.value)}
+                aria-label="Filter by domain"
+                className="px-3 py-2.5 rounded-xl text-sm border cursor-pointer"
+                style={{
+                  backgroundColor: "var(--bg-canvas)",
+                  borderColor: "var(--border-subtle)",
+                  color: "var(--text-primary)",
+                }}
+              >
+                <option value="all">All Domains</option>
                 {ALL_DOMAINS.map((d) => (
                   <option key={d} value={d}>
                     {d}
@@ -672,6 +957,24 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
               </select>
 
               <select
+                value={timeWindow}
+                onChange={(e) => setTimeWindow(e.target.value as TimeWindowFilter)}
+                aria-label="Filter by posting freshness"
+                className="px-3 py-2.5 rounded-xl text-sm border cursor-pointer"
+                style={{
+                  backgroundColor: "var(--bg-canvas)",
+                  borderColor: "var(--border-subtle)",
+                  color: "var(--text-primary)",
+                }}
+              >
+                <option value="all">Posted: Any Time</option>
+                <option value="24h">Posted: Last 24h</option>
+                <option value="72h">Posted: Last 3 Days</option>
+                <option value="7d">Posted: Last 7 Days</option>
+                <option value="14d">Posted: Last 14 Days</option>
+              </select>
+
+              <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as SortOption)}
                 aria-label="Sort jobs"
@@ -682,8 +985,8 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
                   color: "var(--text-primary)",
                 }}
               >
-                <option value="newest">Sort: Newest Posted</option>
-                <option value="match">Sort: Best Masters Fit</option>
+                <option value="newest">Sort: Newest Released</option>
+                <option value="match">Sort: Best Grad Fit</option>
                 <option value="comp">Sort: Highest Comp Tier</option>
               </select>
             </div>
@@ -705,7 +1008,7 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
                   [
                     { id: "grad_early", label: "Grad & Early (0–3y)" },
                     { id: "strict_grad", label: "New Grad & Interns" },
-                    { id: "all_levels", label: "Include Mid/Sr (≤5y)" },
+                    { id: "all_levels", label: "All incl. Mid/Sr (≤5y)" },
                   ] as const
                 ).map((item) => (
                   <button
@@ -839,12 +1142,40 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
         </section>
 
         {/* Results Count Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs px-1" style={{ color: "var(--text-secondary)" }}>
-          <div className="flex items-center gap-2">
+        <div
+          className="flex flex-wrap items-center justify-between gap-2 text-xs px-1"
+          style={{ color: "var(--text-secondary)" }}
+        >
+          <div className="flex flex-wrap items-center gap-2">
             <Filter className="w-3.5 h-3.5" aria-hidden="true" />
             <span>
-              Showing <strong style={{ color: "var(--text-primary)" }}>{filteredJobs.length}</strong>{" "}
-              {filteredJobs.length === 1 ? "role" : "roles"} matching your criteria
+              Showing{" "}
+              <strong style={{ color: "var(--text-primary)" }}>{filteredJobs.length}</strong>{" "}
+              {filteredJobs.length === 1 ? "role" : "roles"}
+              {selectedCompanyName && (
+                <>
+                  {" "}
+                  at{" "}
+                  <span
+                    className="inline-flex items-center gap-1 font-semibold px-2 py-0.5 rounded-full"
+                    style={{
+                      backgroundColor: "var(--brand-soft)",
+                      color: "var(--brand)",
+                    }}
+                  >
+                    <Building2 className="w-3 h-3" aria-hidden="true" />
+                    {selectedCompanyName}
+                    <button
+                      type="button"
+                      onClick={() => setCompanyFilter("all")}
+                      aria-label={`Clear ${selectedCompanyName} filter`}
+                      className="ml-0.5 cursor-pointer"
+                    >
+                      <X className="w-3 h-3" aria-hidden="true" />
+                    </button>
+                  </span>
+                </>
+              )}
               {levelFilter === "grad_early" && jobs.length > filteredJobs.length && (
                 <>
                   {" "}
@@ -861,9 +1192,7 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
               )}
             </span>
           </div>
-          <span className="font-mono-code">
-            Applied tracked: {appliedIds.size}
-          </span>
+          <span className="font-mono-code">Applied tracked: {appliedIds.size}</span>
         </div>
 
         {/* Job Cards Feed */}
@@ -881,8 +1210,11 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
               aria-hidden="true"
             />
             <h2 className="text-base font-semibold">No roles match these exact filters right now</h2>
-            <p className="text-sm mt-1 max-w-md mx-auto" style={{ color: "var(--text-secondary)" }}>
-              Try switching to &ldquo;Include Mid/Sr (≤5y)&rdquo; or clearing a domain/city filter. New postings are fetched automatically every {refreshIntervalHours} hours.
+            <p
+              className="text-sm mt-1 max-w-md mx-auto"
+              style={{ color: "var(--text-secondary)" }}
+            >
+              Try switching to &ldquo;All incl. Mid/Sr (≤5y)&rdquo; or clearing a track/company filter. New postings are checked automatically every {refreshIntervalHours} hours.
             </p>
             <div className="flex items-center justify-center gap-2 mt-4">
               <button
@@ -898,7 +1230,10 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
               </button>
               <button
                 type="button"
-                onClick={() => setLevelFilter("all_levels")}
+                onClick={() => {
+                  resetFilters();
+                  setLevelFilter("all_levels");
+                }}
                 className="px-4 py-2 rounded-lg text-sm font-semibold text-white cursor-pointer"
                 style={{ backgroundColor: "var(--brand)" }}
               >
@@ -920,9 +1255,7 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
                   className="group p-4 sm:p-5 rounded-2xl border transition-all hover:shadow-sm"
                   style={{
                     backgroundColor: "var(--bg-surface)",
-                    borderColor: isApplied
-                      ? "var(--comp)"
-                      : "var(--border-subtle)",
+                    borderColor: isApplied ? "var(--comp)" : "var(--border-subtle)",
                   }}
                 >
                   <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
@@ -930,9 +1263,14 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
                     <div className="min-w-0 flex-1 space-y-2">
                       {/* Top Meta Row */}
                       <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                        <span className="font-bold text-sm" style={{ color: "var(--text-primary)" }}>
+                        <button
+                          type="button"
+                          onClick={() => setCompanyFilter(job.companySlug)}
+                          className="font-bold text-sm hover:underline cursor-pointer"
+                          style={{ color: "var(--text-primary)" }}
+                        >
                           {job.company}
-                        </span>
+                        </button>
                         <span
                           className="px-2 py-0.5 rounded-full font-medium text-[11px]"
                           style={{
@@ -941,6 +1279,26 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
                           }}
                         >
                           {job.companyTier}
+                        </span>
+
+                        <span
+                          className="px-2 py-0.5 rounded-full font-semibold text-[11px]"
+                          style={{
+                            backgroundColor:
+                              job.roleTrack === "ai-ml"
+                                ? "var(--brand-soft)"
+                                : job.roleTrack === "ee-hardware"
+                                  ? "var(--ee-soft)"
+                                  : "var(--comp-soft)",
+                            color:
+                              job.roleTrack === "ai-ml"
+                                ? "var(--brand)"
+                                : job.roleTrack === "ee-hardware"
+                                  ? "var(--ee)"
+                                  : "var(--comp)",
+                          }}
+                        >
+                          {trackLabel(job.roleTrack)}
                         </span>
 
                         {isFresh && (
@@ -1060,7 +1418,7 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
                             }}
                           >
                             <GraduationCap className="w-3.5 h-3.5" aria-hidden="true" />
-                            MS / Research Fit
+                            MS / Grad Fit
                           </span>
                         )}
                       </div>
@@ -1103,12 +1461,19 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
                     </div>
 
                     {/* Right Action Column */}
-                    <div className="flex flex-row lg:flex-col items-center lg:items-end justify-between lg:justify-start gap-2 shrink-0 pt-2 lg:pt-0 border-t lg:border-t-0" style={{ borderColor: "var(--border-subtle)" }}>
+                    <div
+                      className="flex flex-row lg:flex-col items-center lg:items-end justify-between lg:justify-start gap-2 shrink-0 pt-2 lg:pt-0 border-t lg:border-t-0"
+                      style={{ borderColor: "var(--border-subtle)" }}
+                    >
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
                           onClick={() => toggleSave(job.id)}
-                          aria-label={isSaved ? `Remove ${job.title} from saved` : `Save ${job.title}`}
+                          aria-label={
+                            isSaved
+                              ? `Remove ${job.title} from saved`
+                              : `Save ${job.title}`
+                          }
                           aria-pressed={isSaved}
                           className="p-2 rounded-lg border transition-colors cursor-pointer"
                           style={{
@@ -1179,7 +1544,7 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
       >
         <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2">
           <p>
-            AI/ML Grad Radar (India) · Direct live ATS ingestion across Greenhouse, Ashby &amp; Lever + optional Adzuna/JSearch aggregators.
+            India Grad Tech Radar · Live ATS market monitor across 54 Tier-1 boards (Greenhouse, Ashby, Lever) + optional Adzuna/JSearch.
           </p>
           <p className="font-mono-code">
             Auto-refresh: every {refreshIntervalHours} hours

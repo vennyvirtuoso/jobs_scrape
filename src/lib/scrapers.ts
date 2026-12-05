@@ -244,8 +244,9 @@ async function fetchAdzunaIndia(): Promise<{
   const queries = [
     "machine learning engineer",
     "ai engineer graduate",
-    "data scientist machine learning",
-    "machine learning intern",
+    "software engineer graduate",
+    "backend software engineer",
+    "software engineer intern",
   ];
 
   const rawJobs: RawJobInput[] = [];
@@ -345,7 +346,8 @@ async function fetchJSearchIndia(): Promise<{
 
   const queries = [
     "Machine Learning Engineer graduate India",
-    "AI ML Research Intern India",
+    "Software Engineer SDE graduate India",
+    "AI ML Software Intern India",
   ];
   const rawJobs: RawJobInput[] = [];
   let succeeded = 0;
@@ -580,9 +582,12 @@ export async function syncAllJobs(): Promise<JobsStoreData> {
 
     const fullTimeCount = deduped.filter((j) => j.roleType === "full-time").length;
     const internshipCount = deduped.filter((j) => j.roleType === "internship").length;
+    const aiMlCount = deduped.filter((j) => j.roleTrack === "ai-ml").length;
+    const sdeCount = deduped.filter((j) => j.roleTrack === "sde").length;
+    const eeCount = deduped.filter((j) => j.roleTrack === "ee-hardware").length;
 
     const nextStore: JobsStoreData = {
-      version: 1,
+      version: 2,
       lastSyncedAt: completedAt.toISOString(),
       nextSyncAt,
       refreshIntervalHours: intervalHours,
@@ -595,6 +600,9 @@ export async function syncAllJobs(): Promise<JobsStoreData> {
         newJobsCount,
         fullTimeCount,
         internshipCount,
+        aiMlCount,
+        sdeCount,
+        eeCount,
         sources: [ghHealth, ashbyHealth, leverHealth, adzunaRes.health, jsearchRes.health],
       },
       history: [

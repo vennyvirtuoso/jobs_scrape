@@ -16,6 +16,8 @@ export type CompanyTier =
 
 export type RoleType = "full-time" | "internship";
 
+export type RoleTrack = "ai-ml" | "sde" | "ee-hardware";
+
 export type ExperienceLevel = "new-grad" | "early-career" | "intern" | "mid-level";
 
 export type DegreeFit = "CSE" | "EE" | "CSE/EE";
@@ -28,7 +30,11 @@ export type DomainTag =
   | "AI Silicon & Hardware (EE)"
   | "Data Science & Research"
   | "Quant & Algorithmic ML"
-  | "MLOps & Platform";
+  | "MLOps & Platform"
+  | "Backend & Distributed Systems"
+  | "Full-Stack & Product Eng"
+  | "Cloud, Infra & Platform"
+  | "Security & Systems Eng";
 
 export type CompStatus =
   | "verified_20plus"
@@ -40,11 +46,11 @@ export interface CompanyBoardConfig {
   slug: string;
   ats: "greenhouse" | "lever" | "ashby" | "smartrecruiters";
   tier: CompanyTier;
-  /** Estimated India fixed base band for MS / New Grad AI/ML roles in LPA */
+  /** Estimated India fixed base band for MS / New Grad AI/ML & SDE roles in LPA */
   estimatedBaseLpa: string;
   /** Estimated monthly internship stipend band in INR */
   estimatedStipend: string;
-  /** Typical minimum base in LPA for MS/New Grad AI/ML in India */
+  /** Typical minimum base in LPA for MS/New Grad roles in India */
   minEstimatedBaseLpa: number;
   /** Primary relevance for EE/Hardware vs CSE */
   eeStrong?: boolean;
@@ -60,6 +66,7 @@ export interface JobPosting {
   cities: string[];
   isRemoteIndia: boolean;
   roleType: RoleType;
+  roleTrack: RoleTrack;
   experienceLevel: ExperienceLevel;
   minYearsExp: number | null;
   maxYearsExp: number | null;
@@ -82,6 +89,22 @@ export interface JobPosting {
   matchScore: number;
 }
 
+export interface CompanyMarketPulse {
+  company: string;
+  companySlug: string;
+  companyTier: CompanyTier;
+  totalOpenings: number;
+  aiMlCount: number;
+  sdeCount: number;
+  eeCount: number;
+  internCount: number;
+  newIn24h: number;
+  newIn72h: number;
+  newIn7d: number;
+  latestPostedAt: string;
+  estimatedBaseLpa: string;
+}
+
 export interface SourceSyncHealth {
   source: string;
   boardsChecked: number;
@@ -101,6 +124,9 @@ export interface SyncRunSummary {
   newJobsCount: number;
   fullTimeCount: number;
   internshipCount: number;
+  aiMlCount: number;
+  sdeCount: number;
+  eeCount: number;
   sources: SourceSyncHealth[];
 }
 

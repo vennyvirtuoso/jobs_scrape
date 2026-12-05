@@ -137,7 +137,12 @@ export function JobDetailDialog({
                   }}
                 >
                   <Cpu className="w-3 h-3" aria-hidden="true" />
-                  {job.degreeFit}
+                  {job.roleTrack === "ai-ml"
+                    ? "AI / ML"
+                    : job.roleTrack === "ee-hardware"
+                      ? "EE / Silicon / Quant"
+                      : "SDE / Systems"}{" "}
+                  · {job.degreeFit}
                 </span>
               </div>
 

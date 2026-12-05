@@ -15,9 +15,9 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "AI/ML Grad Radar · India (>20 LPA · MS CSE & EE)",
+  title: "India Grad Tech Radar · AI/ML, SDE & EE (>20 LPA)",
   description:
-    "Auto-updating every 4 hours — newly posted AI/ML, LLM, Systems, Silicon & Quant jobs and research internships in India for Masters (CSE/EE) & New Grads with >20 LPA base.",
+    "Auto-updating every 4 hours — live market tracker for newly released AI/ML, SDE, Systems, Silicon/EE & Quant jobs and internships in India for Masters & New Grads (>20 LPA base).",
 };
 
 const FOUC_THEME_SCRIPT = `try{var v=localStorage.getItem("color-scheme");document.querySelector('meta[name="color-scheme"]').content=v||"light dark";}catch(e){}`;

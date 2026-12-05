@@ -2,7 +2,8 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import type { JobsStoreData } from "./types";
 
-const STORE_KEY = "aiml_grad_radar_india_v1";
+const STORE_KEY = "aiml_grad_radar_india_v2";
+const CURRENT_STORE_VERSION = 2;
 
 const DEFAULT_REFRESH_HOURS = Math.max(
   1,
@@ -11,7 +12,7 @@ const DEFAULT_REFRESH_HOURS = Math.max(
 
 function createEmptyStore(): JobsStoreData {
   return {
-    version: 1,
+    version: CURRENT_STORE_VERSION,
     lastSyncedAt: null,
     nextSyncAt: null,
     refreshIntervalHours: DEFAULT_REFRESH_HOURS,
@@ -117,7 +118,9 @@ export async function writeStore(data: JobsStoreData): Promise<void> {
 }
 
 export function isStoreStale(store: JobsStoreData): boolean {
-  if (!store.lastSyncedAt || store.jobs.length === 0) return true;
+  if (!store.lastSyncedAt || store.jobs.length === 0 || (store.version || 0) < CURRENT_STORE_VERSION) {
+    return true;
+  }
   const ageMs = Date.now() - Date.parse(store.lastSyncedAt);
   const maxAgeMs = (store.refreshIntervalHours || DEFAULT_REFRESH_HOURS) * 60 * 60 * 1000;
   return Number.isNaN(ageMs) || ageMs >= maxAgeMs;

@@ -7,8 +7,8 @@ export const dynamic = "force-dynamic";
 export default async function HomePage() {
   let store = await readStore();
 
-  // Ensure first load has fresh live jobs immediately
-  if (store.jobs.length === 0) {
+  // Ensure first load or schema upgrade has fresh live jobs immediately
+  if (store.jobs.length === 0 || (store.version || 0) < 2) {
     try {
       store = await syncAllJobs();
     } catch (err) {
