@@ -134,14 +134,14 @@ export function stripHtml(html: string): string {
 
 // ── Non-engineering / non-technical exclusion rules ───────────────────────────
 const NON_TECH_TITLE_RE =
-  /\b(sales|account executive|account manager|business development|bdr|sdr|gtm|marketing|recruiter|recruiting|talent acquisition|hr\b|human resources|people partner|legal|counsel|attorney|finance|accounting|accountant|payroll|tax\b|workplace|facilities|executive assistant|customer success|success manager|partner manager|channel|events?\b|communications|public relations|\bpr\b|brand manager|copywriter|content writer|support specialist|customer support|technical support|helpdesk|tool admin|audit|operations manager|program manager|project manager|product manager|product marketing|solutions consultant|sales engineer|pre-?sales|deal desk|procurement|supply chain|compliance|policy|office manager|collection|lending|call center|bpo|it support|desktop support|salesforce admin|workday admin|business analyst|risk analyst|financial analyst|designer|ux\b|product design|visual design)\b/i;
+  /\b(sales|account executive|account manager|business development|bdr|sdr|gtm|marketing|recruiter|recruiting|talent acquisition|hr\b|human resources|people partner|legal|counsel|attorney|finance|accounting|accountant|payroll|tax\b|workplace|facilities|executive assistant|customer success|success manager|partner manager|channel|events?\b|communications|public relations|\bpr\b|brand manager|copywriter|content writer|support specialist|customer support|technical support|helpdesk|tool admin|audit|operations manager|program manager|project manager|product manager|product marketing|solutions? consultant|sales engineer|pre-?sales|deal desk|procurement|supply chain|compliance|policy|office manager|collection|lending|call center|bpo|it support|desktop support|salesforce admin|workday admin|business analyst|risk analyst|financial analyst|designer|ux\b|product design|visual design)\b/i;
 
 // ── Leadership / overly senior exclusion rules ────────────────────────────────
 const EXEC_OR_VERY_SENIOR_TITLE_RE =
   /\b(vp|vice president|director|head of|chief|distinguished|fellow|principal|staff|manager|tech lead|team lead|l5|l6|l7|ic5|ic6|iv|v|sde[\s-]*4)\b/i;
 
-const SENIOR_TITLE_RE =
-  /\b(senior|sr\.?|lead|iii|sde[\s-]*3|l4|ic4|mts\s*3|mts\s*4|architect)\b/i;
+const EXPERIENCED_TITLE_RE =
+  /\b(senior|sr\.?|lead|iii|ii|sde[\s-]*2|sde[\s-]*3|swe[\s-]*2|swe[\s-]*3|mts\s*2|mts\s*3|mts\s*4|l4|ic3|ic4|architect|experienced|mid[\s-]*level)\b/i;
 
 const INTERN_TITLE_RE =
   /\b(intern|internship|co-?op|student researcher|research trainee|summer analyst|graduate trainee|apprentice|campus intern)\b/i;
@@ -420,40 +420,35 @@ export function classifyAndFilterJob(
     roleTrack = "sde";
   }
 
-  // 4. Role type & experience level
+  // 4. Strict 0-1 Years / Fresher / New Grad / Intern Gate
   const isIntern = INTERN_TITLE_RE.test(title);
   const roleType: RoleType = isIntern ? "internship" : "full-time";
   const { minYears, maxYears } = extractYearsOfExperience(`${title} ${plainBody.slice(0, 4000)}`);
 
-  // Hard reject full-time jobs explicitly requiring 6+ years of experience
-  if (!isIntern && minYears !== null && minYears >= 6) {
+  // Hard reject experienced titles and any full-time role requiring 2+ years
+  if (!isIntern && EXPERIENCED_TITLE_RE.test(title)) {
+    return null;
+  }
+  if (!isIntern && minYears !== null && minYears > 1) {
     return null;
   }
 
-  let experienceLevel: ExperienceLevel;
-  const hasMidOrSeniorTitle =
-    SENIOR_TITLE_RE.test(title) || /\b(ii|sde[\s-]*2|swe[\s-]*2|mts\s*2)\b/i.test(title);
-  if (isIntern) {
-    experienceLevel = "intern";
-  } else if (minYears !== null && minYears >= 4) {
-    experienceLevel = "mid-level";
-  } else if (minYears !== null && minYears >= 2) {
-    experienceLevel = SENIOR_TITLE_RE.test(title) ? "mid-level" : "early-career";
-  } else if (
-    (NEW_GRAD_TITLE_RE.test(title) && !hasMidOrSeniorTitle) ||
-    (!hasMidOrSeniorTitle && minYears !== null && minYears <= 1) ||
-    (!hasMidOrSeniorTitle &&
+  // Require positive 0-1y / Fresher / New Grad / M.Tech signal for full-time roles
+  if (!isIntern) {
+    const hasTitleSignal = NEW_GRAD_TITLE_RE.test(title);
+    const hasZeroOneYears = minYears !== null && minYears <= 1;
+    const hasBodyFresherSignal =
       minYears === null &&
-      /\b(0[\s-]*1|0[\s-]*2|no prior experience|recent graduate|new graduate|university graduate|m\.?tech|master'?s degree)\b/i.test(
-        plainBody.slice(0, 3500)
-      ))
-  ) {
-    experienceLevel = "new-grad";
-  } else if (SENIOR_TITLE_RE.test(title)) {
-    experienceLevel = "mid-level";
-  } else {
-    experienceLevel = "early-career";
+      /\b(0[\s-]*1\s*(?:years?|yrs?)|0\s*to\s*1\s*(?:years?|yrs?)|0[\s-]*2\s*(?:years?|yrs?)|no prior experience|fresher|freshers|recent graduate|new graduate|university graduate|graduating in 202[567]|campus hire|entry[\s-]*level)\b/i.test(
+        plainBody.slice(0, 4000)
+      );
+
+    if (!hasTitleSignal && !hasZeroOneYears && !hasBodyFresherSignal) {
+      return null;
+    }
   }
+
+  const experienceLevel: ExperienceLevel = isIntern ? "intern" : "new-grad";
 
   // 5. Compensation > 20 LPA Gate
   const salary = extractSalaryLpa(

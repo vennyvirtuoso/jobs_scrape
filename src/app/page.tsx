@@ -8,7 +8,7 @@ export default async function HomePage() {
   let store = await readStore();
 
   // Ensure first load or schema upgrade has fresh live jobs immediately
-  if (store.jobs.length === 0 || (store.version || 0) < 3) {
+  if (store.jobs.length === 0 || (store.version || 0) < 4) {
     try {
       store = await syncAllJobs();
     } catch (err) {

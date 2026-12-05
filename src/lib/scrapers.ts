@@ -242,10 +242,10 @@ async function fetchAdzunaIndia(): Promise<{
   }
 
   const queries = [
-    "machine learning engineer",
-    "ai engineer graduate",
-    "software engineer graduate",
-    "backend software engineer",
+    "software engineer fresher",
+    "machine learning engineer fresher",
+    "new grad software engineer",
+    "ai ml intern",
     "software engineer intern",
   ];
 
@@ -345,9 +345,9 @@ async function fetchJSearchIndia(): Promise<{
   }
 
   const queries = [
-    "Machine Learning Engineer graduate India",
-    "Software Engineer SDE graduate India",
-    "AI ML Software Intern India",
+    "software engineer fresher 0-1 years India",
+    "machine learning new grad India",
+    "ai ml software engineer intern India",
   ];
   const rawJobs: RawJobInput[] = [];
   let succeeded = 0;
@@ -587,7 +587,7 @@ export async function syncAllJobs(): Promise<JobsStoreData> {
     const eeCount = deduped.filter((j) => j.roleTrack === "ee-hardware").length;
 
     const nextStore: JobsStoreData = {
-      version: 3,
+      version: 4,
       lastSyncedAt: completedAt.toISOString(),
       nextSyncAt,
       refreshIntervalHours: intervalHours,

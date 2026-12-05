@@ -58,7 +58,6 @@ export interface InitialDashboardPayload {
 
 type RoleFilter = "all" | "full-time" | "internship";
 type TrackFilter = "all" | RoleTrack;
-type LevelFilter = "strict_grad" | "grad_early" | "all_levels";
 type DegreeFilter = "all" | "EE" | "CSE";
 type TimeWindowFilter = "all" | "24h" | "72h" | "7d" | "14d";
 type SortOption = "newest" | "match" | "comp";
@@ -115,12 +114,11 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
   const [nowTick, setNowTick] = useState<number>(() => Date.now());
 
-  // Tab & Filters (default to Entry Level 0-1y for New Grads & M.Techs)
+  // Tab & Filters (100% strictly 0-1y Fresher / New Grad / Internships)
   const [activeTab, setActiveTab] = useState<DashboardTab>("feed");
   const [searchQuery, setSearchQuery] = useState("");
   const [trackFilter, setTrackFilter] = useState<TrackFilter>("all");
   const [roleFilter, setRoleFilter] = useState<RoleFilter>("all");
-  const [levelFilter, setLevelFilter] = useState<LevelFilter>("strict_grad");
   const [degreeFilter, setDegreeFilter] = useState<DegreeFilter>("all");
   const [domainFilter, setDomainFilter] = useState<string>("all");
   const [cityFilter, setCityFilter] = useState<string>("all");
@@ -301,15 +299,7 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
     const aiMl = jobs.filter((j) => j.roleTrack === "ai-ml").length;
     const sde = jobs.filter((j) => j.roleTrack === "sde").length;
     const ee = jobs.filter((j) => j.roleTrack === "ee-hardware").length;
-    const gradEarly = jobs.filter(
-      (j) =>
-        j.experienceLevel === "new-grad" ||
-        j.experienceLevel === "early-career" ||
-        j.experienceLevel === "intern"
-    ).length;
-    const entryLevel = jobs.filter(
-      (j) => j.experienceLevel === "new-grad" || j.experienceLevel === "intern"
-    ).length;
+    const fullTime = jobs.filter((j) => j.roleType === "full-time").length;
     const internships = jobs.filter((j) => j.roleType === "internship").length;
     const fresh72h = jobs.filter(
       (j) => j.isNewSinceLastSync || isPostedWithinHours(j.postedAt, 72)
@@ -334,8 +324,7 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
       aiMl,
       sde,
       ee,
-      gradEarly,
-      entryLevel,
+      fullTime,
       internships,
       fresh72h,
       activeCompanies: companyPulses.length,
@@ -351,14 +340,6 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
     const list = jobs.filter((job) => {
       if (trackFilter !== "all" && job.roleTrack !== trackFilter) return false;
       if (roleFilter !== "all" && job.roleType !== roleFilter) return false;
-
-      if (levelFilter === "strict_grad") {
-        if (job.experienceLevel !== "new-grad" && job.experienceLevel !== "intern") {
-          return false;
-        }
-      } else if (levelFilter === "grad_early") {
-        if (job.experienceLevel === "mid-level") return false;
-      }
 
       if (degreeFilter === "EE") {
         if (job.degreeFit !== "EE" && job.degreeFit !== "CSE/EE") return false;
@@ -410,7 +391,6 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
     searchQuery,
     trackFilter,
     roleFilter,
-    levelFilter,
     degreeFilter,
     domainFilter,
     cityFilter,
@@ -425,7 +405,6 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
     searchQuery.trim() !== "" ||
     trackFilter !== "all" ||
     roleFilter !== "all" ||
-    levelFilter !== "strict_grad" ||
     degreeFilter !== "all" ||
     domainFilter !== "all" ||
     cityFilter !== "all" ||
@@ -437,7 +416,6 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
     setSearchQuery("");
     setTrackFilter("all");
     setRoleFilter("all");
-    setLevelFilter("strict_grad");
     setDegreeFilter("all");
     setDomainFilter("all");
     setCityFilter("all");
@@ -484,7 +462,7 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
                     color: "var(--comp)",
                   }}
                 >
-                  AI/ML · SDE · EE · &gt;20 LPA
+                  0–1 YRS · AI/ML · SDE · EE · &gt;20 LPA
                 </span>
               </div>
               <p
@@ -604,7 +582,7 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
                 color: activeTab === "feed" ? "#ffffff" : "var(--text-secondary)",
               }}
             >
-              {metrics.entryLevel} Entry · {metrics.total} Total
+              {metrics.total} Live (0–1y)
             </span>
           </button>
 
@@ -641,7 +619,6 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
             jobs={jobs}
             onSelectCompanyInFeed={(slug) => {
               setCompanyFilter(slug);
-              setLevelFilter("strict_grad");
               setActiveTab("feed");
             }}
           />
@@ -652,19 +629,19 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
             <div>
               <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
-                Live India AI/ML, SDE &amp; EE Graduate Market
+                Live India Fresher (0–1y) AI/ML, SDE &amp; EE Jobs
               </h1>
               <p
                 className="text-sm mt-1 max-w-2xl"
                 style={{ color: "var(--text-secondary)" }}
               >
-                Tracking{" "}
+                Strictly filtered across{" "}
                 <strong style={{ color: "var(--text-primary)" }}>
                   54 live Tier-1 career boards
                 </strong>{" "}
-                for newly released{" "}
+                for{" "}
                 <strong style={{ color: "var(--text-primary)" }}>
-                  AI/ML, SDE/Systems, Hardware/EE &amp; Internships
+                  0–1 years / Fresher, M.Tech &amp; New Grad AI/ML, SDE, EE &amp; Internships
                 </strong>{" "}
                 at <strong style={{ color: "var(--comp)" }}>&gt;₹20 LPA fixed base</strong>.
               </p>
@@ -707,11 +684,11 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
               }}
             >
               <div className="text-xs font-medium" style={{ color: "var(--text-secondary)" }}>
-                All &gt;20 LPA Roles
+                All Fresher (0–1y)
               </div>
               <div className="text-2xl font-bold font-mono-code mt-1">{metrics.total}</div>
               <div className="text-[11px] mt-0.5" style={{ color: "var(--text-muted)" }}>
-                {metrics.entryLevel} Entry (0–1y) · {metrics.internships} Interns
+                {metrics.fullTime} Full-Time · {metrics.internships} Interns
               </div>
             </button>
 
@@ -905,9 +882,6 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
                     type="button"
                     onClick={() => {
                       setCompanyFilter(isSelected ? "all" : c.companySlug);
-                      if (!isSelected) {
-                        setLevelFilter("all_levels");
-                      }
                     }}
                     aria-pressed={isSelected}
                     className="text-left p-2.5 rounded-xl border transition-colors cursor-pointer"
@@ -1093,42 +1067,17 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <div className="flex flex-wrap items-center gap-2">
-              {/* Experience Level */}
-              <div
-                className="inline-flex rounded-lg p-0.5 border"
+              <span
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border"
                 style={{
-                  backgroundColor: "var(--bg-subtle)",
+                  backgroundColor: "var(--comp-soft)",
                   borderColor: "var(--border-subtle)",
+                  color: "var(--comp)",
                 }}
-                role="group"
-                aria-label="Experience level"
               >
-                {(
-                  [
-                    { id: "strict_grad", label: "Entry Level (0–1y)" },
-                    { id: "grad_early", label: "Early Career (0–3y)" },
-                    { id: "all_levels", label: "All incl. Mid/Sr (≤5y)" },
-                  ] as const
-                ).map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setLevelFilter(item.id)}
-                    aria-pressed={levelFilter === item.id}
-                    className="px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer"
-                    style={{
-                      backgroundColor:
-                        levelFilter === item.id ? "var(--bg-surface)" : "transparent",
-                      color:
-                        levelFilter === item.id
-                          ? "var(--text-primary)"
-                          : "var(--text-secondary)",
-                    }}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
+                <GraduationCap className="w-3.5 h-3.5" aria-hidden="true" />
+                Strictly 0–1 Yrs / Fresher Only
+              </span>
 
               {/* Role Type */}
               <div
@@ -1275,34 +1224,6 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
                   </span>
                 </>
               )}
-              {levelFilter === "strict_grad" && metrics.gradEarly > filteredJobs.length && (
-                <>
-                  {" "}
-                  ·{" "}
-                  <button
-                    type="button"
-                    onClick={() => setLevelFilter("grad_early")}
-                    className="underline cursor-pointer"
-                    style={{ color: "var(--brand)" }}
-                  >
-                    Expand to Early Career (0–3y) · {metrics.gradEarly} roles
-                  </button>
-                </>
-              )}
-              {levelFilter === "grad_early" && jobs.length > filteredJobs.length && (
-                <>
-                  {" "}
-                  ·{" "}
-                  <button
-                    type="button"
-                    onClick={() => setLevelFilter("all_levels")}
-                    className="underline cursor-pointer"
-                    style={{ color: "var(--brand)" }}
-                  >
-                    Show all {jobs.length} incl. Mid/Sr (≤5y)
-                  </button>
-                </>
-              )}
             </span>
           </div>
           <span className="font-mono-code">Applied tracked: {appliedIds.size}</span>
@@ -1322,43 +1243,34 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
               style={{ color: "var(--brand)" }}
               aria-hidden="true"
             />
-            <h2 className="text-base font-semibold">No Entry Level (0–1y) roles match these exact filters right now</h2>
+            <h2 className="text-base font-semibold">No 0–1 Yrs / Fresher roles match these filters right now</h2>
             <p
               className="text-sm mt-1 max-w-md mx-auto"
               style={{ color: "var(--text-secondary)" }}
             >
-              Try expanding to &ldquo;Early Career (0–3y)&rdquo;, checking the &ldquo;Annual New Grad Timeline&rdquo; tab for upcoming company drives, or resetting filters.
+              All 2+ year roles are filtered out. Try resetting filters or check the &ldquo;Annual New Grad Timeline&rdquo; tab to see when major companies open their next fresher batch.
             </p>
             <div className="flex flex-wrap items-center justify-center gap-2 mt-4">
-              <button
-                type="button"
-                onClick={resetFilters}
-                className="px-4 py-2 rounded-lg text-sm font-medium border cursor-pointer"
-                style={{
-                  backgroundColor: "var(--bg-subtle)",
-                  borderColor: "var(--border-strong)",
-                }}
-              >
-                Reset to Entry Level
-              </button>
-              <button
-                type="button"
-                onClick={() => setLevelFilter("grad_early")}
-                className="px-4 py-2 rounded-lg text-sm font-semibold text-white cursor-pointer"
-                style={{ backgroundColor: "var(--brand)" }}
-              >
-                Expand to Early Career (0–3y)
-              </button>
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="px-4 py-2 rounded-lg text-sm font-medium border cursor-pointer"
+                  style={{
+                    backgroundColor: "var(--bg-subtle)",
+                    borderColor: "var(--border-strong)",
+                  }}
+                >
+                  Reset Filters
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setActiveTab("timeline")}
-                className="px-4 py-2 rounded-lg text-sm font-medium border cursor-pointer"
-                style={{
-                  backgroundColor: "var(--bg-surface)",
-                  borderColor: "var(--border-strong)",
-                }}
+                className="px-4 py-2 rounded-lg text-sm font-semibold text-white cursor-pointer"
+                style={{ backgroundColor: "var(--brand)" }}
               >
-                View Hiring Timeline
+                View Annual New Grad Timeline
               </button>
             </div>
           </div>

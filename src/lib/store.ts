@@ -2,8 +2,8 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import type { JobsStoreData } from "./types";
 
-const STORE_KEY = "aiml_grad_radar_india_v3";
-const CURRENT_STORE_VERSION = 3;
+const STORE_KEY = "aiml_grad_radar_india_v4";
+const CURRENT_STORE_VERSION = 4;
 
 const DEFAULT_REFRESH_HOURS = Math.max(
   1,
