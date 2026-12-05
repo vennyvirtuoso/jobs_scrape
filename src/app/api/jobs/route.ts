@@ -11,7 +11,7 @@ export async function GET(request: Request) {
   let store = await readStore();
 
   // Cold start, empty cache, or schema upgrade: run immediate live sync
-  if (force || store.jobs.length === 0 || (store.version || 0) < 2) {
+  if (force || store.jobs.length === 0 || (store.version || 0) < 3) {
     store = await syncAllJobs();
   } else if (isStoreStale(store)) {
     // Stale (>4 hours old): return cached jobs immediately and refresh in background

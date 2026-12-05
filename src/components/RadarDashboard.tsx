@@ -5,6 +5,7 @@ import {
   Bookmark,
   Briefcase,
   Building2,
+  Calendar,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -40,6 +41,11 @@ import {
 } from "@/lib/format";
 import { JobDetailDialog } from "./JobDetailDialog";
 import { SourcesSettingsDialog } from "./SourcesSettingsDialog";
+import { NewGradTimeline } from "./NewGradTimeline";
+import {
+  computeTimelineStatus,
+  HIRING_TIMELINE_ENTRIES,
+} from "@/lib/hiringTimeline";
 
 export interface InitialDashboardPayload {
   lastSyncedAt: string | null;
@@ -52,10 +58,11 @@ export interface InitialDashboardPayload {
 
 type RoleFilter = "all" | "full-time" | "internship";
 type TrackFilter = "all" | RoleTrack;
-type LevelFilter = "grad_early" | "strict_grad" | "all_levels";
+type LevelFilter = "strict_grad" | "grad_early" | "all_levels";
 type DegreeFilter = "all" | "EE" | "CSE";
 type TimeWindowFilter = "all" | "24h" | "72h" | "7d" | "14d";
 type SortOption = "newest" | "match" | "comp";
+type DashboardTab = "feed" | "timeline";
 
 const ALL_DOMAINS: DomainTag[] = [
   "LLM & GenAI",
@@ -108,11 +115,12 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
   const [nowTick, setNowTick] = useState<number>(() => Date.now());
 
-  // Filters
+  // Tab & Filters (default to Entry Level 0-1y for New Grads & M.Techs)
+  const [activeTab, setActiveTab] = useState<DashboardTab>("feed");
   const [searchQuery, setSearchQuery] = useState("");
   const [trackFilter, setTrackFilter] = useState<TrackFilter>("all");
   const [roleFilter, setRoleFilter] = useState<RoleFilter>("all");
-  const [levelFilter, setLevelFilter] = useState<LevelFilter>("grad_early");
+  const [levelFilter, setLevelFilter] = useState<LevelFilter>("strict_grad");
   const [degreeFilter, setDegreeFilter] = useState<DegreeFilter>("all");
   const [domainFilter, setDomainFilter] = useState<string>("all");
   const [cityFilter, setCityFilter] = useState<string>("all");
@@ -299,21 +307,40 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
         j.experienceLevel === "early-career" ||
         j.experienceLevel === "intern"
     ).length;
+    const entryLevel = jobs.filter(
+      (j) => j.experienceLevel === "new-grad" || j.experienceLevel === "intern"
+    ).length;
     const internships = jobs.filter((j) => j.roleType === "internship").length;
     const fresh72h = jobs.filter(
       (j) => j.isNewSinceLastSync || isPostedWithinHours(j.postedAt, 72)
     ).length;
     const activeCompanies7d = companyPulses.filter((c) => c.newIn7d > 0).length;
+
+    const currentMonth = new Date(nowTick).getMonth() + 1;
+    const openTimelineCount = HIRING_TIMELINE_ENTRIES.filter((entry) => {
+      const liveCount = entry.companySlug
+        ? jobs.filter(
+            (j) =>
+              j.companySlug === entry.companySlug &&
+              (j.experienceLevel === "new-grad" || j.experienceLevel === "intern")
+          ).length
+        : 0;
+      const st = computeTimelineStatus(entry, currentMonth, liveCount);
+      return st === "open_live_ats" || st === "open_window" || st === "upcoming_soon";
+    }).length;
+
     return {
       total: jobs.length,
       aiMl,
       sde,
       ee,
       gradEarly,
+      entryLevel,
       internships,
       fresh72h,
       activeCompanies: companyPulses.length,
       activeCompanies7d,
+      openTimelineCount,
     };
   }, [jobs, companyPulses, nowTick]);
 
@@ -398,7 +425,7 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
     searchQuery.trim() !== "" ||
     trackFilter !== "all" ||
     roleFilter !== "all" ||
-    levelFilter !== "grad_early" ||
+    levelFilter !== "strict_grad" ||
     degreeFilter !== "all" ||
     domainFilter !== "all" ||
     cityFilter !== "all" ||
@@ -410,7 +437,7 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
     setSearchQuery("");
     setTrackFilter("all");
     setRoleFilter("all");
-    setLevelFilter("grad_early");
+    setLevelFilter("strict_grad");
     setDegreeFilter("all");
     setDomainFilter("all");
     setCityFilter("all");
@@ -548,6 +575,78 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
           </div>
         )}
 
+        {/* Primary Navigation Tabs: Live Jobs Feed vs Annual New Grad Timeline */}
+        <nav
+          aria-label="Primary sections"
+          className="flex flex-wrap items-center gap-2 border-b pb-3"
+          style={{ borderColor: "var(--border-subtle)" }}
+        >
+          <button
+            type="button"
+            onClick={() => setActiveTab("feed")}
+            aria-current={activeTab === "feed" ? "page" : undefined}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold border transition-colors cursor-pointer"
+            style={{
+              backgroundColor:
+                activeTab === "feed" ? "var(--brand)" : "var(--bg-surface)",
+              borderColor:
+                activeTab === "feed" ? "var(--brand)" : "var(--border-subtle)",
+              color: activeTab === "feed" ? "#ffffff" : "var(--text-primary)",
+            }}
+          >
+            <Radar className="w-4 h-4" aria-hidden="true" />
+            <span>Live Jobs Feed</span>
+            <span
+              className="text-[11px] font-mono-code px-2 py-0.5 rounded-full"
+              style={{
+                backgroundColor:
+                  activeTab === "feed" ? "rgb(255 255 255 / 0.2)" : "var(--bg-subtle)",
+                color: activeTab === "feed" ? "#ffffff" : "var(--text-secondary)",
+              }}
+            >
+              {metrics.entryLevel} Entry · {metrics.total} Total
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab("timeline")}
+            aria-current={activeTab === "timeline" ? "page" : undefined}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold border transition-colors cursor-pointer"
+            style={{
+              backgroundColor:
+                activeTab === "timeline" ? "var(--brand)" : "var(--bg-surface)",
+              borderColor:
+                activeTab === "timeline" ? "var(--brand)" : "var(--border-subtle)",
+              color: activeTab === "timeline" ? "#ffffff" : "var(--text-primary)",
+            }}
+          >
+            <Calendar className="w-4 h-4" aria-hidden="true" />
+            <span>Annual New Grad Timeline</span>
+            <span
+              className="text-[11px] font-mono-code px-2 py-0.5 rounded-full"
+              style={{
+                backgroundColor:
+                  activeTab === "timeline" ? "rgb(255 255 255 / 0.2)" : "var(--comp-soft)",
+                color: activeTab === "timeline" ? "#ffffff" : "var(--comp)",
+              }}
+            >
+              {metrics.openTimelineCount} Open / Upcoming
+            </span>
+          </button>
+        </nav>
+
+        {activeTab === "timeline" ? (
+          <NewGradTimeline
+            jobs={jobs}
+            onSelectCompanyInFeed={(slug) => {
+              setCompanyFilter(slug);
+              setLevelFilter("strict_grad");
+              setActiveTab("feed");
+            }}
+          />
+        ) : (
+          <>
         {/* Hero Summary & Quick Track + KPI Strip */}
         <section className="space-y-4">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
@@ -612,7 +711,7 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
               </div>
               <div className="text-2xl font-bold font-mono-code mt-1">{metrics.total}</div>
               <div className="text-[11px] mt-0.5" style={{ color: "var(--text-muted)" }}>
-                {metrics.gradEarly} Grad/Early · {metrics.internships} Interns
+                {metrics.entryLevel} Entry (0–1y) · {metrics.internships} Interns
               </div>
             </button>
 
@@ -1006,8 +1105,8 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
               >
                 {(
                   [
-                    { id: "grad_early", label: "Grad & Early (0–3y)" },
-                    { id: "strict_grad", label: "New Grad & Interns" },
+                    { id: "strict_grad", label: "Entry Level (0–1y)" },
+                    { id: "grad_early", label: "Early Career (0–3y)" },
                     { id: "all_levels", label: "All incl. Mid/Sr (≤5y)" },
                   ] as const
                 ).map((item) => (
@@ -1176,6 +1275,20 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
                   </span>
                 </>
               )}
+              {levelFilter === "strict_grad" && metrics.gradEarly > filteredJobs.length && (
+                <>
+                  {" "}
+                  ·{" "}
+                  <button
+                    type="button"
+                    onClick={() => setLevelFilter("grad_early")}
+                    className="underline cursor-pointer"
+                    style={{ color: "var(--brand)" }}
+                  >
+                    Expand to Early Career (0–3y) · {metrics.gradEarly} roles
+                  </button>
+                </>
+              )}
               {levelFilter === "grad_early" && jobs.length > filteredJobs.length && (
                 <>
                   {" "}
@@ -1209,14 +1322,14 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
               style={{ color: "var(--brand)" }}
               aria-hidden="true"
             />
-            <h2 className="text-base font-semibold">No roles match these exact filters right now</h2>
+            <h2 className="text-base font-semibold">No Entry Level (0–1y) roles match these exact filters right now</h2>
             <p
               className="text-sm mt-1 max-w-md mx-auto"
               style={{ color: "var(--text-secondary)" }}
             >
-              Try switching to &ldquo;All incl. Mid/Sr (≤5y)&rdquo; or clearing a track/company filter. New postings are checked automatically every {refreshIntervalHours} hours.
+              Try expanding to &ldquo;Early Career (0–3y)&rdquo;, checking the &ldquo;Annual New Grad Timeline&rdquo; tab for upcoming company drives, or resetting filters.
             </p>
-            <div className="flex items-center justify-center gap-2 mt-4">
+            <div className="flex flex-wrap items-center justify-center gap-2 mt-4">
               <button
                 type="button"
                 onClick={resetFilters}
@@ -1226,18 +1339,26 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
                   borderColor: "var(--border-strong)",
                 }}
               >
-                Reset Filters
+                Reset to Entry Level
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  resetFilters();
-                  setLevelFilter("all_levels");
-                }}
+                onClick={() => setLevelFilter("grad_early")}
                 className="px-4 py-2 rounded-lg text-sm font-semibold text-white cursor-pointer"
                 style={{ backgroundColor: "var(--brand)" }}
               >
-                Show All {jobs.length} Roles
+                Expand to Early Career (0–3y)
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("timeline")}
+                className="px-4 py-2 rounded-lg text-sm font-medium border cursor-pointer"
+                style={{
+                  backgroundColor: "var(--bg-surface)",
+                  borderColor: "var(--border-strong)",
+                }}
+              >
+                View Hiring Timeline
               </button>
             </div>
           </div>
@@ -1532,6 +1653,8 @@ export function RadarDashboard({ initial }: { initial: InitialDashboardPayload }
               );
             })}
           </div>
+        )}
+          </>
         )}
       </main>
 

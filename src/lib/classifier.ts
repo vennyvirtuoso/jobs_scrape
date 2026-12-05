@@ -147,7 +147,7 @@ const INTERN_TITLE_RE =
   /\b(intern|internship|co-?op|student researcher|research trainee|summer analyst|graduate trainee|apprentice|campus intern)\b/i;
 
 const NEW_GRAD_TITLE_RE =
-  /\b(new grad|university grad|university graduate|campus|entry[\s-]*level|junior|jr\.?|associate|graduate engineer|graduate researcher|graduate ml|graduate ai|early career|fresher|l3\b|ic1\b|ic2\b|sde[\s-]*1|sde[\s-]*i\b|swe[\s-]*1|engineer[\s-]*i\b|engineer[\s-]*1\b|scientist[\s-]*i\b|scientist[\s-]*1\b|mts[\s-]*1|research fellow|pre-?doctoral)\b/i;
+  /\b(new grad|university grad|university graduate|campus|entry[\s-]*level|junior|jr\.?|associate|graduate engineer|graduate researcher|graduate ml|graduate ai|graduate software|graduate sde|early career|fresher|m\.?tech|masters grad|l3\b|ic1\b|ic2\b|sde[\s-]*1|sde[\s-]*i\b|swe[\s-]*1|engineer[\s-]*i\b|engineer[\s-]*1\b|scientist[\s-]*i\b|scientist[\s-]*1\b|mts[\s-]*1|research fellow|pre-?doctoral)\b/i;
 
 // ── Track Matchers: AI/ML, EE/Silicon/Quant, and SDE/Systems ─────────────────
 const AIML_TITLE_RE =
@@ -431,14 +431,25 @@ export function classifyAndFilterJob(
   }
 
   let experienceLevel: ExperienceLevel;
+  const hasMidOrSeniorTitle =
+    SENIOR_TITLE_RE.test(title) || /\b(ii|sde[\s-]*2|swe[\s-]*2|mts\s*2)\b/i.test(title);
   if (isIntern) {
     experienceLevel = "intern";
+  } else if (minYears !== null && minYears >= 4) {
+    experienceLevel = "mid-level";
+  } else if (minYears !== null && minYears >= 2) {
+    experienceLevel = SENIOR_TITLE_RE.test(title) ? "mid-level" : "early-career";
   } else if (
-    NEW_GRAD_TITLE_RE.test(title) ||
-    (minYears !== null && minYears <= 2 && !SENIOR_TITLE_RE.test(title))
+    (NEW_GRAD_TITLE_RE.test(title) && !hasMidOrSeniorTitle) ||
+    (!hasMidOrSeniorTitle && minYears !== null && minYears <= 1) ||
+    (!hasMidOrSeniorTitle &&
+      minYears === null &&
+      /\b(0[\s-]*1|0[\s-]*2|no prior experience|recent graduate|new graduate|university graduate|m\.?tech|master'?s degree)\b/i.test(
+        plainBody.slice(0, 3500)
+      ))
   ) {
     experienceLevel = "new-grad";
-  } else if (SENIOR_TITLE_RE.test(title) || (minYears !== null && minYears >= 4)) {
+  } else if (SENIOR_TITLE_RE.test(title)) {
     experienceLevel = "mid-level";
   } else {
     experienceLevel = "early-career";

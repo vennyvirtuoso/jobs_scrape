@@ -587,7 +587,7 @@ export async function syncAllJobs(): Promise<JobsStoreData> {
     const eeCount = deduped.filter((j) => j.roleTrack === "ee-hardware").length;
 
     const nextStore: JobsStoreData = {
-      version: 2,
+      version: 3,
       lastSyncedAt: completedAt.toISOString(),
       nextSyncAt,
       refreshIntervalHours: intervalHours,

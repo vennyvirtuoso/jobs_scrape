@@ -41,13 +41,14 @@ export function formatExperienceBadge(
 ): string {
   if (level === "intern") return "Internship / Co-op";
   if (level === "new-grad") {
-    if (minYears !== null && maxYears !== null) return `New Grad (${minYears}–${maxYears}y)`;
-    return "New Grad / Entry";
+    if (minYears !== null && maxYears !== null) return `Entry Level (${minYears}–${maxYears}y)`;
+    if (minYears !== null) return `Entry Level (${minYears}y+)`;
+    return "Entry Level (0–1y)";
   }
   if (level === "early-career") {
     if (minYears !== null && maxYears !== null) return `Early Career (${minYears}–${maxYears}y)`;
     if (minYears !== null) return `Early Career (${minYears}+y)`;
-    return "MS / Early Career";
+    return "Early Career (1–3y)";
   }
   if (minYears !== null && maxYears !== null) return `Mid / Sr (${minYears}–${maxYears}y)`;
   if (minYears !== null) return `Mid / Sr (${minYears}+y)`;
