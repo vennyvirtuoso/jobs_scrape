@@ -1,0 +1,185 @@
+@import "tailwindcss";
+
+:root {
+  /* Raw light/dark palette tokens */
+  --bg-canvas-light: #f6f7f9;
+  --bg-canvas-dark: #0b0e14;
+
+  --bg-surface-light: #ffffff;
+  --bg-surface-dark: #111620;
+
+  --bg-subtle-light: #eef1f6;
+  --bg-subtle-dark: #181f2e;
+
+  --bg-elevated-light: #ffffff;
+  --bg-elevated-dark: #151c29;
+
+  --border-light: #e2e6ee;
+  --border-dark: #252e42;
+
+  --border-strong-light: #cbd2df;
+  --border-strong-dark: #35425e;
+
+  --text-primary-light: #0f172a;
+  --text-primary-dark: #f1f5f9;
+
+  --text-secondary-light: #475569;
+  --text-secondary-dark: #94a3b8;
+
+  --text-muted-light: #64748b;
+  --text-muted-dark: #7c8ca3;
+
+  --brand-light: #4338ca;
+  --brand-dark: #818cf8;
+
+  --brand-soft-light: #eef2ff;
+  --brand-soft-dark: #1e2245;
+
+  --comp-light: #047857;
+  --comp-dark: #34d399;
+
+  --comp-soft-light: #ecfdf5;
+  --comp-soft-dark: #0c2c24;
+
+  --amber-light: #b45309;
+  --amber-dark: #fbbf24;
+
+  --amber-soft-light: #fffbeb;
+  --amber-soft-dark: #2d210b;
+
+  --ee-light: #7c3aed;
+  --ee-dark: #c4b5fd;
+
+  --ee-soft-light: #f5f3ff;
+  --ee-soft-dark: #261a42;
+
+  --scrollbar-track-light: #eef1f6;
+  --scrollbar-track-dark: #141923;
+  --scrollbar-thumb-light: #94a3b8;
+  --scrollbar-thumb-dark: #475569;
+
+  /* Default light tokens (fallback for browsers without light-dark()) */
+  --bg-canvas: var(--bg-canvas-light);
+  --bg-surface: var(--bg-surface-light);
+  --bg-subtle: var(--bg-subtle-light);
+  --bg-elevated: var(--bg-elevated-light);
+  --border-subtle: var(--border-light);
+  --border-strong: var(--border-strong-light);
+  --text-primary: var(--text-primary-light);
+  --text-secondary: var(--text-secondary-light);
+  --text-muted: var(--text-muted-light);
+  --brand: var(--brand-light);
+  --brand-soft: var(--brand-soft-light);
+  --comp: var(--comp-light);
+  --comp-soft: var(--comp-soft-light);
+  --amber: var(--amber-light);
+  --amber-soft: var(--amber-soft-light);
+  --ee: var(--ee-light);
+  --ee-soft: var(--ee-soft-light);
+  --scrollbar-track: var(--scrollbar-track-light);
+  --scrollbar-thumb: var(--scrollbar-thumb-light);
+
+  /* Fallback for browsers supporting prefers-color-scheme without light-dark() */
+  @media (prefers-color-scheme: dark) {
+    --bg-canvas: var(--bg-canvas-dark);
+    --bg-surface: var(--bg-surface-dark);
+    --bg-subtle: var(--bg-subtle-dark);
+    --bg-elevated: var(--bg-elevated-dark);
+    --border-subtle: var(--border-dark);
+    --border-strong: var(--border-strong-dark);
+    --text-primary: var(--text-primary-dark);
+    --text-secondary: var(--text-secondary-dark);
+    --text-muted: var(--text-muted-dark);
+    --brand: var(--brand-dark);
+    --brand-soft: var(--brand-soft-dark);
+    --comp: var(--comp-dark);
+    --comp-soft: var(--comp-soft-dark);
+    --amber: var(--amber-dark);
+    --amber-soft: var(--amber-soft-dark);
+    --ee: var(--ee-dark);
+    --ee-soft: var(--ee-soft-dark);
+    --scrollbar-track: var(--scrollbar-track-dark);
+    --scrollbar-thumb: var(--scrollbar-thumb-dark);
+  }
+
+  /* Modern adaptive tokens powered by light-dark() */
+  @supports (color: light-dark(white, black)) {
+    --bg-canvas: light-dark(var(--bg-canvas-light), var(--bg-canvas-dark));
+    --bg-surface: light-dark(var(--bg-surface-light), var(--bg-surface-dark));
+    --bg-subtle: light-dark(var(--bg-subtle-light), var(--bg-subtle-dark));
+    --bg-elevated: light-dark(var(--bg-elevated-light), var(--bg-elevated-dark));
+    --border-subtle: light-dark(var(--border-light), var(--border-dark));
+    --border-strong: light-dark(var(--border-strong-light), var(--border-strong-dark));
+    --text-primary: light-dark(var(--text-primary-light), var(--text-primary-dark));
+    --text-secondary: light-dark(var(--text-secondary-light), var(--text-secondary-dark));
+    --text-muted: light-dark(var(--text-muted-light), var(--text-muted-dark));
+    --brand: light-dark(var(--brand-light), var(--brand-dark));
+    --brand-soft: light-dark(var(--brand-soft-light), var(--brand-soft-dark));
+    --comp: light-dark(var(--comp-light), var(--comp-dark));
+    --comp-soft: light-dark(var(--comp-soft-light), var(--comp-soft-dark));
+    --amber: light-dark(var(--amber-light), var(--amber-dark));
+    --amber-soft: light-dark(var(--amber-soft-light), var(--amber-soft-dark));
+    --ee: light-dark(var(--ee-light), var(--ee-dark));
+    --ee-soft: light-dark(var(--ee-soft-light), var(--ee-soft-dark));
+    --scrollbar-track: light-dark(var(--scrollbar-track-light), var(--scrollbar-track-dark));
+    --scrollbar-thumb: light-dark(var(--scrollbar-thumb-light), var(--scrollbar-thumb-dark));
+  }
+
+  color-scheme: light dark;
+  accent-color: var(--brand);
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+}
+
+body {
+  font-family: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+}
+
+.font-mono-code {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* Native <dialog> modal styling & scroll containment per Modern Web Guidance */
+dialog.radar-dialog {
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  background-color: var(--bg-elevated);
+  color: var(--text-primary);
+  max-width: min(720px, calc(100vw - 2rem));
+  width: 100%;
+  max-height: calc(100dvh - 3rem);
+  overflow: hidden;
+  box-shadow: 0 24px 60px -12px rgb(0 0 0 / 0.35);
+}
+
+dialog.radar-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog.radar-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.radar-dialog::backdrop {
+  background-color: rgb(6 10 18 / 0.62);
+  backdrop-filter: blur(4px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* Focus ring clarity */
+:where(button, a, input, select):focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
